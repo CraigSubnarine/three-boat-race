@@ -73,11 +73,11 @@ function pickBoat(step = 0) {
   $('boatName').textContent = BOATS[boat].name;
   $('boatLine').textContent = BOATS[boat].line;
   $('boatStats').replaceChildren(...STATS.map(([label, of]) => {
-    const vals = all.map(of), low = Math.min(...vals), row = document.createElement('div'), bar = document.createElement('meter');
+    const vals = all.map(of), low = Math.min(...vals), row = document.createElement('div'), bar = document.createElement('i');
+    const pct = Math.round(25 + 75 * (of(BOATS[boat]) - low) / (Math.max(...vals) - low));
     row.textContent = label;
-    bar.max = 1;
-    bar.value = 0.25 + 0.75 * (of(BOATS[boat]) - low) / (Math.max(...vals) - low);
-    bar.setAttribute('aria-label', label);
+    bar.style.setProperty('--v', `${pct}%`);
+    for (const [k, v] of [['role', 'meter'], ['aria-label', label], ['aria-valuenow', pct], ['aria-valuemin', 0], ['aria-valuemax', 100]]) bar.setAttribute(k, v);
     row.append(bar);
     return row;
   }));

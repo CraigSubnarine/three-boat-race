@@ -24,6 +24,7 @@ The feeling: **sensation**. Speed, spray and big air, with a clock to beat. Crai
 | Balance | The test bot finishes within 1.5 s in all four, so they share one leaderboard. The ghost shows the boat it was set in |
 | Boosters | Two jets swing up out of the deck while you boost |
 | Look | PlayStation 2 (Craig, 2026-12-31): painted textures, reflections, haze, sun glare, a soft 480-line picture. Gritty (Craig, 2026-12-31): heavy late-afternoon sky, dark sea, worn paint, rust, film grain. Settings > Picture has a Sharp option |
+| Menus and icons | Match the boats (Craig, 2026-12-31): gunmetal panels with cut corners, race red with an amber stripe, worn paint, slanted racing lettering, solid slanted icons. `icon.svg` is the game's badge; `icon-180.png` is rendered from it |
 | Boost feel | The edges of the picture streak, the view widens, the boat pulls away from the camera, plus a shake, a thump and a buzz |
 | Sound | Engine, spray, chimes and a short steel-pan tune, all made in code |
 

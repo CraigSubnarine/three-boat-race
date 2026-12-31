@@ -36,6 +36,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await shot('menu');
     check(`${name}: opens on its menu`, await page.isVisible('#main') && await page.isVisible('#main .flag svg'));
     check(`${name}: menu fits without sideways scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await tap('#main .flag');
+    check(`${name}: the flag opens the suggestion form`, await page.isVisible('#arcade-suggest'));
+    await tap('#arcade-suggest .as-close');
     await tap('#main [data-action=settings]');
     await shot('settings');
     await tap('[data-action=settingsBack]');

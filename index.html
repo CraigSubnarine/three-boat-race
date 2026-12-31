@@ -3,78 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b5e8a">
+<meta name="theme-color" content="#14191d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>Reef Rocket</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Racing+Sans+One&family=Saira+Condensed:wght@600;800&display=swap" rel="stylesheet">
 <style>
-  :root { --panel: #fffaf0; --btn: #d9f3f7; --text: #0d3148; --muted: #4a6b7c; --hot: #e8431f; --deep: #a82a0c; --line: #35bfd0; --good: #14995f; }
+  /* The look comes off the boats: gunmetal, race red, amber stripes, cut corners, worn paint. */
+  :root { --panel: #1b2025; --btn: #343c44; --edge: #59646e; --text: #f0e9da; --muted: #b5b8b2; --hot: #b01c30; --hot2: #d5354a; --amber: #f0ac32; --good: #8fe0ff;
+    --worn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .7' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 1.6 -.85'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E");
+    --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); --cut-s: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
   /* No scrolling, zoom, pull-to-refresh, text selection or long-press menu while playing on a phone. */
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b5e8a; touch-action: none; overscroll-behavior: none;
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font: 600 16px/1.4 Nunito, system-ui, sans-serif; color: var(--text); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14191d; touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font: 600 17px/1.35 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; color: var(--text); }
   [hidden] { display: none !important; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; text-align: center; padding: 20px; background: #0b5e8a; color: #fff; font-weight: 800; }
-  #ui { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: rgb(5 45 70 / .3); }
-  .screen { position: relative; width: min(380px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; box-sizing: border-box; background: var(--panel); border: 3px solid var(--line); border-radius: 22px; padding: 22px; display: flex; flex-direction: column; gap: 11px; text-align: center; box-shadow: 0 8px 0 var(--line), 0 14px 30px rgb(0 20 40 / .35); }
+  #loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; text-align: center; padding: 20px; background: #14191d; color: var(--amber); font: 400 1.6rem "Racing Sans One", sans-serif; }
+  #ui { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: linear-gradient(rgb(10 13 16 / .15), rgb(10 13 16 / .6)); }
+  .screen { position: relative; width: min(380px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; box-sizing: border-box; padding: 30px 20px 20px; display: flex; flex-direction: column; gap: 10px; text-align: center; clip-path: var(--cut); scrollbar-color: var(--edge) transparent;
+    background: linear-gradient(var(--hot) 0 10px, var(--amber) 10px 14px, transparent 14px), var(--worn), linear-gradient(160deg, #2a3138, var(--panel) 45%, #12161a); border: 0; }
   .screen > * { flex-shrink: 0; }
-  h1, h2 { font-family: "Lilita One", Nunito, sans-serif; font-weight: 400; margin: 0; line-height: 1; color: var(--hot); }
-  h1 { font-size: 3.6rem; line-height: .88; padding: 0 34px 6px; transform: rotate(-3deg); text-shadow: 0 4px 0 #ffd43b; }
-  h2 { font-size: 2.1rem; margin-bottom: 4px; }
+  h1, h2 { font-family: "Racing Sans One", "Saira Condensed", sans-serif; font-weight: 400; margin: 0; line-height: 1; letter-spacing: .01em; }
+  h1 { font-size: 4.1rem; line-height: .84; padding: 6px 40px 8px 0; text-align: left; color: var(--text); transform: skewX(-6deg); text-shadow: 3px 3px 0 var(--hot), 6px 6px 0 #0b0d0f; }
+  h1 span { color: var(--amber); }
+  h2 { font-size: 2.2rem; margin-bottom: 2px; color: var(--amber); text-shadow: 2px 2px 0 #0b0d0f; }
   p { margin: 0; color: var(--muted); }
-  .big { font-size: 1.35rem; font-weight: 800; color: var(--text); }
-  .huge { font-family: "Lilita One", sans-serif; font-size: 3rem; line-height: 1.1; color: var(--text); }
-  .hint { font-size: .9rem; text-align: left; }
-  button { font: inherit; font-weight: 800; font-size: 1.1rem; min-height: 48px; border: 0; border-radius: 14px; background: var(--btn); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-  button.primary { background: var(--hot); color: #fff; box-shadow: 0 4px 0 var(--deep); }
-  button:active { transform: translateY(2px); }
-  button:focus-visible, a:focus-visible, .row:has(:focus-visible), input[type=text]:focus-visible { outline: 3px solid var(--good); outline-offset: 2px; }
-  a { color: var(--deep); padding: 10px; font-weight: 800; }
-  .pair { display: flex; gap: 8px; } .pair button { flex: 1; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 14px; background: var(--btn); border-radius: 14px; font-weight: 800; }
-  .row input { width: 24px; height: 24px; accent-color: var(--hot); }
-  .row select { font: inherit; font-weight: 800; min-height: 40px; padding: 0 8px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--text); }
-  input[type=text] { font: inherit; font-weight: 800; min-height: 48px; padding: 0 14px; border: 3px solid var(--line); border-radius: 14px; color: var(--text); background: #fff; user-select: text; -webkit-user-select: text; }
-  .flag { position: absolute; top: 8px; right: 8px; width: 48px; padding: 0; display: grid; place-items: center; }
-  #boardList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  #boardList li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 10px; background: var(--btn); font-weight: 800; text-align: left; }
-  #boardList li.me { box-shadow: inset 0 0 0 3px var(--hot); }
-  #boardList .r { width: 1.6em; } #boardList .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .big { font-size: 1.4rem; font-weight: 800; color: var(--text); }
+  .huge { font-family: "Racing Sans One", sans-serif; font-size: 3.6rem; line-height: 1; color: var(--text); text-shadow: 3px 3px 0 var(--hot); font-variant-numeric: tabular-nums; }
+  .hint { font-size: .98rem; text-align: left; }
+  #main .tag, #main #mainBest, #main #secrets { text-align: left; }
+  .i { width: 1.25em; height: 1.25em; flex: none; fill: currentColor; }
+  button { font: inherit; font-weight: 800; font-size: 1.2rem; letter-spacing: .03em; text-transform: uppercase; min-height: 50px; border: 0; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 9px; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; clip-path: var(--cut-s);
+    background: var(--worn), linear-gradient(#46505a, var(--btn) 55%, #272d33); box-shadow: inset 0 2px 0 rgb(255 255 255 / .14), inset 0 -3px 0 rgb(0 0 0 / .4); }
+  button .i { color: var(--amber); }
+  button.primary { min-height: 58px; font: 400 1.6rem "Racing Sans One", "Saira Condensed", sans-serif; color: #fff; background: linear-gradient(var(--amber), var(--amber)) 0 0 / 7px 100% no-repeat, var(--worn), linear-gradient(var(--hot2), var(--hot) 55%, #7f1222); }
+  button.primary .i { color: #fff; }
+  button:active { filter: brightness(1.25); transform: translateY(2px); }
+  /* Cut corners would clip an outside outline, so focus is drawn inside. */
+  button:focus-visible, a:focus-visible, .row:has(:focus-visible), input[type=text]:focus-visible { outline: 3px solid var(--good); outline-offset: -4px; }
+  a { color: var(--amber); padding: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .pair { display: flex; gap: 8px; } .pair button { flex: 1; min-width: 0; font-size: 1.08rem; padding: 0 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 12px; background: rgb(8 10 12 / .5); border-left: 5px solid var(--hot); font-weight: 800; font-size: 1.1rem; text-align: left; }
+  .row input { appearance: none; width: 54px; height: 28px; margin: 0; flex: none; background: #0c0f11; border: 2px solid var(--edge); position: relative; cursor: pointer; }
+  .row input::after { content: ""; position: absolute; inset: 3px 28px 3px 3px; background: var(--edge); }
+  .row input:checked { border-color: var(--amber); } .row input:checked::after { inset: 3px 3px 3px 28px; background: var(--amber); }
+  .row select { font: inherit; min-height: 40px; padding: 0 8px; border: 2px solid var(--edge); background: #0c0f11; color: var(--amber); }
+  input[type=text] { font: inherit; font-weight: 800; font-size: 1.2rem; min-height: 50px; padding: 0 14px; border: 2px solid var(--edge); color: var(--text); background: #0c0f11; user-select: text; -webkit-user-select: text; }
+  #nameErr { color: #ff9c8a; }
+  .flag { z-index: 1; position: absolute; top: 24px; right: 14px; width: 48px; min-height: 48px; padding: 0; }
+  #boardList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  #boardList li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; background: rgb(8 10 12 / .5); border-left: 5px solid var(--edge); font-weight: 800; text-align: left; font-variant-numeric: tabular-nums; }
+  #boardList li:nth-child(-n+3) { border-color: var(--amber); } #boardList li.me { background: var(--hot); }
+  #boardList .r { width: 1.6em; color: var(--amber); } #boardList li.me .r { color: #fff; } #boardList .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* The boat screen leaves room to see the boat: panel at the bottom on a tall screen, on the right on a wide one. */
   #ui:has(#boats:not([hidden])) { align-items: flex-end; background: none; }
   @media (min-aspect-ratio: 1/1) { #ui:has(#boats:not([hidden])) { align-items: center; justify-content: flex-end; } #boats { width: min(360px, 44%); } }
-  .picker { display: flex; align-items: center; gap: 6px; } .picker h2 { flex: 1; font-size: 1.7rem; margin: 0; } .picker button { width: 52px; padding: 0; }
-  #boatLine { min-height: 2.8em; }
-  #boatStats { display: grid; gap: 4px; font-weight: 800; font-size: .95rem; text-align: left; }
-  #boatStats div { display: flex; align-items: center; justify-content: space-between; } #boatStats meter { width: 58%; height: 16px; }
+  .picker { display: flex; align-items: center; gap: 6px; } .picker h2 { flex: 1; font-size: 1.9rem; margin: 0; } .picker button { width: 52px; padding: 0; flex: none; }
+  #boatLine { min-height: 2.7em; }
+  #boatStats { display: grid; gap: 4px; font-weight: 800; font-size: 1.05rem; text-align: left; }
+  #boatStats div { display: flex; align-items: center; justify-content: space-between; }
+  #boatStats i { width: 60%; height: 12px; background: repeating-linear-gradient(90deg, transparent 0 8px, #0b0e10 8px 10px), linear-gradient(90deg, var(--hot2), var(--amber)) 0 0 / var(--v) 100% no-repeat, #0b0e10; }
 
-  #hud { position: fixed; z-index: 1; inset: 0; pointer-events: none; color: #fff; font-family: "Lilita One", Nunito, sans-serif; text-shadow: 0 2px 0 rgb(0 30 50 / .65), 0 0 8px rgb(0 30 50 / .4); }
+  #hud { position: fixed; z-index: 1; inset: 0; pointer-events: none; color: var(--text); font-family: "Racing Sans One", "Saira Condensed", sans-serif; text-shadow: 0 2px 0 rgb(0 0 0 / .7); }
   #clock { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); line-height: 1.1; }
-  #clock, #speedo { background: rgb(5 45 70 / .5); border-radius: 14px; padding: 6px 12px; }
-  #time { font-size: 2.1rem; font-variant-numeric: tabular-nums; }
-  #lap { font-size: 1.1rem; }
-  #split { font-size: 1.3rem; } #split.ahead { color: #8dffb0; } #split.behind { color: #ffc2b0; }
+  #clock, #speedo { background: linear-gradient(var(--hot), var(--hot)) 0 0 / 6px 100% no-repeat, linear-gradient(90deg, rgb(14 17 20 / .85), rgb(14 17 20 / .5)); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding: 6px 26px 6px 16px; }
+  #time { font-size: 2.2rem; font-variant-numeric: tabular-nums; }
+  #lap { font-size: 1.15rem; color: var(--amber); }
+  #split { font-size: 1.3rem; } #split.ahead { color: #8dffb0; } #split.behind { color: #ffb09c; }
   #speedo { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); }
-  #speed { font-size: 2.6rem; } #speedo small { font-size: 1rem; }
-  #wrong { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 2rem; color: #ffe066; }
-  #banner { position: fixed; z-index: 2; left: 0; right: 0; top: 15%; padding: 0 16px; text-align: center; pointer-events: none; color: #fff; font-weight: 800; text-shadow: 0 2px 4px rgb(0 20 40 / .8); }
-  #bannerTitle { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2.8rem; line-height: 1; color: #ffe066; text-shadow: 0 4px 0 var(--deep), 0 6px 14px rgb(0 0 0 / .35); }
+  #speed { font-size: 2.8rem; color: var(--amber); } #speedo small { font-size: 1rem; }
+  #wrong { position: absolute; top: 24%; left: 0; right: 0; text-align: center; font-size: 2.3rem; color: #ff6a52; }
+  #banner { position: fixed; z-index: 2; left: 0; right: 0; top: 15%; padding: 0 16px; text-align: center; pointer-events: none; color: #fff; font-weight: 800; font-size: 1.1rem; text-shadow: 0 2px 4px rgb(0 0 0 / .9); }
+  #bannerTitle { display: block; font-family: "Racing Sans One", sans-serif; font-weight: 400; font-size: 3.1rem; line-height: 1; color: var(--amber); transform: skewX(-6deg); text-shadow: 3px 3px 0 var(--hot), 5px 5px 0 #0b0d0f; }
   .fixed { position: fixed; z-index: 2; touch-action: none; }
   #pauseBtn { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: 52px; padding: 0; opacity: .92; }
   /* BOOST fills up like a tank; BRAKE sits beside it, so one thumb steers and the other does both. */
-  #boostBtn { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; padding: 0; border: 4px solid #fff; color: #fff; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; text-shadow: 0 2px 2px rgb(0 0 0 / .5);
-    background: linear-gradient(to top, #ff5a1f calc(var(--fuel, 0) * 100%), rgb(5 45 70 / .75) 0); opacity: .75; }
-  #boostBtn.ready { opacity: 1; } #boostBtn.down { transform: scale(.93); box-shadow: 0 0 0 8px rgb(255 212 59 / .55); }
-  #brakeBtn { right: calc(max(18px, env(safe-area-inset-right)) + 116px); bottom: max(22px, env(safe-area-inset-bottom)); width: 68px; height: 68px; border-radius: 50%; padding: 0; border: 3px solid rgb(255 255 255 / .8); color: #fff; font-size: .9rem; background: rgb(5 45 70 / .7); }
-  #brakeBtn.down { transform: scale(.93); background: var(--deep); }
-  #stick { position: fixed; z-index: 1; width: 128px; height: 40px; margin: -20px 0 0 -64px; border-radius: 20px; border: 3px solid rgb(255 255 255 / .45); background: rgb(255 255 255 / .12); pointer-events: none; box-sizing: border-box; }
-  #knob { position: absolute; left: 46px; top: 2px; width: 30px; height: 30px; border-radius: 50%; background: rgb(255 255 255 / .7); }
+  #boostBtn, #brakeBtn { flex-direction: column; gap: 0; border-radius: 50%; padding: 0; clip-path: none; color: #fff; text-shadow: 0 2px 2px rgb(0 0 0 / .7); }
+  #boostBtn .i, #brakeBtn .i { color: #fff; filter: drop-shadow(0 2px 1px rgb(0 0 0 / .6)); }
+  #boostBtn { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 106px; height: 106px; border: 4px solid var(--amber); font: 400 1.35rem "Racing Sans One", sans-serif; box-shadow: 0 0 0 4px #14181c, 0 6px 14px rgb(0 0 0 / .5);
+    background: linear-gradient(to top, var(--hot2) calc(var(--fuel, 0) * 100% - 3px), var(--amber) 0 calc(var(--fuel, 0) * 100%), rgb(14 17 20 / .8) 0); opacity: .75; }
+  #boostBtn .i { width: 34px; height: 34px; }
+  #boostBtn.ready { opacity: 1; } #boostBtn.down { transform: scale(.93); box-shadow: 0 0 0 9px rgb(122 223 255 / .6); }
+  #brakeBtn { right: calc(max(18px, env(safe-area-inset-right)) + 120px); bottom: max(22px, env(safe-area-inset-bottom)); width: 70px; height: 70px; border: 3px solid var(--edge); font-size: .92rem; background: rgb(14 17 20 / .8); box-shadow: 0 0 0 3px #14181c; }
+  #brakeBtn.down { transform: scale(.93); background: var(--hot); }
+  #stick { position: fixed; z-index: 1; width: 128px; height: 40px; margin: -20px 0 0 -64px; border-radius: 6px; border: 3px solid rgb(240 172 50 / .6); background: rgb(14 17 20 / .35); pointer-events: none; box-sizing: border-box; }
+  #knob { position: absolute; left: 46px; top: 2px; width: 30px; height: 30px; border-radius: 3px; background: var(--amber); opacity: .85; }
+  /* The shared suggestion form (arcade.js), in this game's colours. */
+  body #arcade-suggest { border: 0; border-top: 10px solid var(--hot); border-radius: 0; background: var(--worn), var(--panel); color: var(--text); box-shadow: inset 0 4px 0 var(--amber); }
+  body #arcade-suggest h2, body #arcade-suggest .as-note { color: var(--amber); } body #arcade-suggest p:not(.as-note) { color: var(--muted); }
+  body #arcade-suggest .as-kind label, body #arcade-suggest .as-close { border-radius: 0; background: var(--btn); color: var(--text); }
+  body #arcade-suggest .as-kind label:has(input:checked) { background: var(--amber); color: #1a1206; }
+  body #arcade-suggest textarea { border-color: var(--edge); border-radius: 0; background: #0c0f11; }
+  body #arcade-suggest button { border-radius: 0; } body #arcade-suggest .as-send { background: var(--hot); color: #fff; }
+  @media (max-width: 360px) { .screen { padding: 28px 14px 14px; } .pair button { font-size: .98rem; letter-spacing: 0; gap: 5px; padding: 0 4px; } h1 { font-size: 3.6rem; } #speedo { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 116px); } }
   @media (max-height: 520px) {
-    .screen { padding: 14px; gap: 8px; } #main { width: min(560px, 100%); } h1 { font-size: 2.3rem; } #main h1 br, #main .tag { display: none; } #main .big, #main #secrets { line-height: 1.1; } #main a { padding: 4px; }
-    #boats { gap: 5px; } #boatLine { font-size: .85rem; line-height: 1.2; min-height: 2.4em; } #boatStats { gap: 0; font-size: .82rem; }
-    #banner { top: 8%; } #bannerTitle { font-size: 2.1rem; } #time { font-size: 1.7rem; }
+    .screen { padding: 22px 16px 12px; gap: 6px; } #main { width: min(560px, 100%); } button, .flag { min-height: 48px; } button.primary { min-height: 48px; } h1 { font-size: 2.6rem; padding-bottom: 2px; } #main h1 br, #main .tag { display: none; } #main .big, #main #secrets { line-height: 1.1; } #main a { padding: 4px; }
+    .flag { top: 18px; } .huge { font-size: 2.6rem; }
+    #boats { gap: 4px; } #boatLine { font-size: .92rem; line-height: 1.15; min-height: 2.3em; } #boatStats { gap: 0; font-size: .9rem; line-height: 1.2; }
+    #banner { top: 8%; } #bannerTitle { font-size: 2.3rem; } #time { font-size: 1.8rem; }
   }
 </style>
 <script type="importmap">
@@ -85,6 +114,7 @@
 </script>
 </head>
 <body>
+<svg hidden><symbol id="i-play" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 3L21 12L5 21z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 3h12v2h4v3q0 4-5 5q-1 2-4 3v2h4v3H7v-3h4v-2q-3-1-4-3q-5-1-5-5V5h4zM4 7v1q0 2 2 3V7zm14 0v4q2-1 2-3V7z"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 1h4l.6 3 2 .9L19.300 3 22 6l-1.800 2.500.8 2L24 11v3l-3 .6-.9 2L22 19l-3 2.800-2.500-1.800-2 .8L14 23h-4l-.6-2.600-2-.8L5 21.500 2 18.700l1.800-2.400-.8-1.900L0 14v-3l3-.6.9-2L2 6l3-2.800L7.500 5l2-.8zM12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3L2 12l10 9v-6h10V9H12z"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M17 3L5 12l12 9z"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 3l12 9-12 9z"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 3h5L9 21H4zM15 3h5l-2 18h-5z"/></symbol><symbol id="i-retry" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 9 9h-4a5 5 0 1 1-5-5v4l8-6-8-6z"/></symbol><symbol id="i-boat" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M1 13q12-3 22-1-4 7-9 7H4zM8 11q2-6 6-6 4 1 5 6zM2 6h5v2H5l1 4H4z"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2L1 12h4v9h5v-6h4v6h5v-9h4z"/></symbol><symbol id="i-buoy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1l3 9h2l3 7H4l3-7h2zM1 19h22v3H1z"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a5 5 0 1 1 0 10a5 5 0 0 1 0-10zM3 22q0-8 9-8t9 8z"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 17L15 5l4 4L7 21H3zM16 4l2-2 4 4-2 2z"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 2h10v5h-3V5H6v14h4v-2h3v5H3zM14 6l8 6-8 6v-4H9v-4h5z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 20L2 13l3-3 4 4L19 3l3 3z"/></symbol><symbol id="i-boost" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M14 1q1 5 4 8t2 8q-2 6-8 6t-8-6q-1-5 3-8 0 3 2 4 1-7 5-12zM12 13q-3 3-2 6 2 2 4 0 1-3-2-6z"/></symbol><symbol id="i-brake" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 4h4v16H2zM18 4h4v16h-4zM8 7l3 5-3 5zM16 7l-3 5 3 5z"/></symbol></svg>
 <canvas id="view"></canvas>
 <div id="loading">Filling the sea...</div>
 
@@ -99,24 +129,24 @@
 <div id="ui" hidden>
   <section class="screen" id="main" hidden>
     <button class="flag" data-arcade-suggest aria-label="Send a suggestion"></button>
-    <h1>REEF<br> ROCKET</h1>
+    <h1>REEF<br> <span>ROCKET</span></h1>
     <p class="tag">Two laps of Cutlass Cay. Beat the clock.</p>
     <p class="big" id="mainBest"></p>
     <p id="secrets"></p>
-    <button class="primary" data-action="play">Play</button>
-    <div class="pair"><button data-action="board">Leaderboard</button><button data-action="settings">Settings</button></div>
-    <button class="signin" data-action="signin" hidden>Sign in with Google</button>
+    <button class="primary" data-action="play"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Play</button>
+    <div class="pair"><button data-action="board"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg>Leaderboard</button><button data-action="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg>Settings</button></div>
+    <button class="signin" data-action="signin" hidden><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>Sign in with Google</button>
     <p class="acct" hidden>Playing as <b id="acctName"></b></p>
-    <div class="pair acct" hidden><button data-action="rename">Change name</button><button data-action="signout">Sign out</button></div>
-    <a href="../">&larr; Back to Arcade</a>
+    <div class="pair acct" hidden><button data-action="rename"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>Change name</button><button data-action="signout"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Sign out</button></div>
+    <a href="../"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back to Arcade</a>
   </section>
 
   <section class="screen" id="boats" hidden>
-    <div class="picker"><button data-action="prevBoat" aria-label="Previous boat">&#9664;</button><h2 id="boatName" aria-live="polite"></h2><button data-action="nextBoat" aria-label="Next boat">&#9654;</button></div>
+    <div class="picker"><button data-action="prevBoat" aria-label="Previous boat"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button><h2 id="boatName" aria-live="polite"></h2><button data-action="nextBoat" aria-label="Next boat"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div>
     <p id="boatLine"></p>
     <div id="boatStats"></div>
-    <button class="primary" data-action="race">Race</button>
-    <button data-action="menu">Back</button>
+    <button class="primary" data-action="race"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Race</button>
+    <button data-action="menu"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button>
   </section>
 
   <section class="screen" id="settings" hidden>
@@ -131,17 +161,17 @@
     <label class="row">Race your best run's ghost <input type="checkbox" id="set-ghost"></label>
     <p class="hint"><b>Phone:</b> the boat drives itself forward. Slide a thumb left or right anywhere to steer. Hold BOOST to burn fuel, BRAKE for tight turns.</p>
     <p class="hint"><b>Computer:</b> arrow keys or A and D steer, Space boosts, Down or S brakes, Esc pauses.</p>
-    <button class="primary" data-action="settingsBack">Back</button>
+    <button class="primary" data-action="settingsBack"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button>
   </section>
 
   <section class="screen" id="pause" hidden>
     <h2>PAUSED</h2>
     <p id="pauseInfo"></p>
-    <button class="primary" data-action="resume">Resume</button>
-    <button data-action="retry">Restart race</button>
-    <button data-action="unstick">Put me back on course</button>
-    <button data-action="settings">Settings</button>
-    <button data-action="menu">Main menu</button>
+    <button class="primary" data-action="resume"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Resume</button>
+    <button data-action="retry"><svg class="i" aria-hidden="true"><use href="#i-retry"/></svg>Restart race</button>
+    <button data-action="unstick"><svg class="i" aria-hidden="true"><use href="#i-buoy"/></svg>Put me back on course</button>
+    <button data-action="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
+    <button data-action="menu"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Main menu</button>
   </section>
 
   <section class="screen" id="over" hidden>
@@ -150,18 +180,18 @@
     <p class="big" id="overMedal"></p>
     <p id="overBest"></p>
     <p id="overRank"></p>
-    <button class="primary" data-action="race">Race again</button>
-    <button data-action="play">Change boat</button>
-    <button class="signin" data-action="signin" hidden>Sign in to post your best</button>
-    <div class="pair"><button data-action="board">Leaderboard</button><button data-action="menu">Main menu</button></div>
+    <button class="primary" data-action="race"><svg class="i" aria-hidden="true"><use href="#i-retry"/></svg>Race again</button>
+    <button data-action="play"><svg class="i" aria-hidden="true"><use href="#i-boat"/></svg>Change boat</button>
+    <button class="signin" data-action="signin" hidden><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>Sign in to post your best</button>
+    <div class="pair"><button data-action="board"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg>Leaderboard</button><button data-action="menu"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Main menu</button></div>
   </section>
 
   <section class="screen" id="board" hidden>
     <h2>FASTEST TIMES</h2>
     <p id="boardMsg" aria-live="polite"></p>
     <ol id="boardList"></ol>
-    <button class="signin" data-action="signin" hidden>Sign in with Google to join</button>
-    <button class="primary" data-action="boardBack">Back</button>
+    <button class="signin" data-action="signin" hidden><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>Sign in with Google to join</button>
+    <button class="primary" data-action="boardBack"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button>
   </section>
 
   <section class="screen" id="nameScreen" hidden>
@@ -169,13 +199,13 @@
     <p>Other players see this on the leaderboard.</p>
     <input type="text" id="nameInput" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Player name">
     <p id="nameErr" aria-live="polite"></p>
-    <button class="primary" data-action="saveName">Save</button>
-    <button data-action="nameBack">Cancel</button>
+    <button class="primary" data-action="saveName"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
+    <button data-action="nameBack"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Cancel</button>
   </section>
 </div>
-<button class="fixed" id="pauseBtn" aria-label="Pause" hidden>&#10074;&#10074;</button>
-<button class="fixed" id="brakeBtn" hidden>BRAKE</button>
-<button class="fixed" id="boostBtn" hidden>BOOST</button>
+<button class="fixed" id="pauseBtn" aria-label="Pause" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
+<button class="fixed" id="brakeBtn" hidden><svg class="i" aria-hidden="true"><use href="#i-brake"/></svg>BRAKE</button>
+<button class="fixed" id="boostBtn" hidden><svg class="i" aria-hidden="true"><use href="#i-boost"/></svg>BOOST</button>
 
 <script>
   // If the 3D engine can't load (offline, no WebGL), say so instead of sitting on the loading screen.
