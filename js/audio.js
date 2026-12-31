@@ -86,7 +86,7 @@ const audio = (() => {
     play: guard((name, hard = 10) => {
       if (name === 'can') { tone(880, 0.12, { gain: 0.22 }); tone(1320, 0.25, { gain: 0.22, at: ctx.currentTime + 0.07 }); }
       if (name === 'big') [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, { gain: 0.2, at: ctx.currentTime + i * 0.06 }));
-      if (name === 'boost') { hiss(0.6, 1800, 0.5); tone(120, 0.5, { type: 'sawtooth', gain: 0.18, to: 420 }); }
+      if (name === 'boost') { hiss(0.9, 1600, 0.7); tone(130, 0.7, { type: 'sawtooth', gain: 0.2, to: 520 }); tone(95, 0.4, { gain: 0.6, to: 38 }); }
       if (name === 'jump') tone(300, 0.35, { gain: 0.16, to: 720 });
       if (name === 'land') { hiss(0.5, 700, Math.min(0.9, hard / 16)); tone(110, 0.25, { gain: 0.4, to: 45 }); }
       if (name === 'bump') { hiss(0.15, 300, 0.7); tone(140, 0.15, { type: 'square', gain: 0.16, to: 60 }); }

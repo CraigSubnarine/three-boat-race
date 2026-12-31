@@ -3,7 +3,7 @@ import { createView } from './view.js';
 
 const $ = id => document.getElementById(id);
 const course = buildCourse();
-const MEDALS = [['Gold', 95], ['Silver', 108], ['Bronze', 125]]; // seconds; the test bot does 1:50 on the plain route and 1:30 with both shortcuts
+const MEDALS = [['Gold', 73], ['Silver', 82], ['Bronze', 95]]; // seconds; the test bot does 1:24 on the plain route and 1:09 with both shortcuts
 const SPLITS = 4; // per lap
 const QUARTER = course.length / SPLITS;
 
@@ -12,7 +12,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('reef-rocket-' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('reef-rocket-' + k, JSON.stringify(v)); } catch {} },
 };
-const settings = { sound: true, music: true, steer: 'touch', sens: 'normal', ghost: true, vibrate: true, ...store.get('settings', {}) };
+const settings = { sound: true, music: true, steer: 'touch', sens: 'normal', ghost: true, vibrate: true, picture: 'ps2', ...store.get('settings', {}) };
 let save = { best: 0, cave: false, bar: false, ...store.get('save', {}) }; // best is a leaderboard score (see toScore)
 let ghost = store.get('ghost', null); // { splits: [...], path: [x, z, y, h, ...] } at 10 a second, from the best run on this device
 
@@ -161,6 +161,7 @@ for (const key of Object.keys(settings)) {
     if (key === 'steer' && el.value === 'tilt') await askTilt();
     store.set('settings', settings);
     audio.set(settings.sound, settings.music);
+    fit();
   });
 }
 audio.set(settings.sound, settings.music);
@@ -256,6 +257,7 @@ function readInput(dt) {
 const buzz = ms => { if (settings.vibrate) navigator.vibrate?.(ms); };
 function onEvent(e) {
   if (e.type === 'can') { audio.play(e.big ? 'big' : 'can'); buzz(15); if (!store.get('taught', false)) { store.set('taught', true); banner('BOOST!', 'Hold the BOOST button (or Space)', 2.5); } }
+  if (e.type === 'boost') buzz(35);
   if (e.type === 'boost' || e.type === 'jump' || e.type === 'aground') audio.play(e.type);
   if (e.type === 'aground') banner('AGROUND!', 'Hit that ramp with boost to clear the sand');
   if (e.type === 'land') { audio.play('land', e.hard); view.splash(run, e.hard); buzz(30); }
@@ -332,7 +334,7 @@ function frame(dt) {
 }
 
 view = createView($('view'), course);
-const fit = () => view.resize(innerWidth, innerHeight);
+function fit() { view.resize(innerWidth, innerHeight, settings.picture === 'sharp'); }
 window.addEventListener('resize', fit);
 fit();
 $('loading').remove();

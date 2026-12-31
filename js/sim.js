@@ -1,10 +1,10 @@
 // The boat: handling, jumps, boost, shortcuts, laps. No three.js, so tools/check.js runs it in Node.
 // Heading h: forward is (sin h, cos h). Steering right (+1) lowers h.
 const BOAT = {
-  speed: 36, boostSpeed: 54, accel: 16, boostAccel: 34, brakeDrag: 1.1,
-  turn: 1.55, brakeTurn: 2.35, turnResponse: 10, // rad/s, and how fast the helm answers
+  speed: 45, boostSpeed: 70, accel: 22, boostAccel: 62, brakeDrag: 1.1,
+  turn: 1.75, brakeTurn: 2.6, turnResponse: 10, // rad/s, and how fast the helm answers
   grip: 3.4, // how fast sideways sliding dies (lower = driftier)
-  gravity: 25, launch: 0.28, // ramp: upward speed = forward speed x launch
+  gravity: 25, launch: 0.2, // ramp: upward speed = forward speed x launch
   burn: 0.3, smallCan: 0.25, bigCan: 0.6, hull: 1.6,
 };
 

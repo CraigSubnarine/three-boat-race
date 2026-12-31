@@ -12,12 +12,12 @@ const COURSE = {
     { id: 'bar', name: "Smuggler's Bar", points: [[518, -68, 18], [430, -157, 11], [350, -195, 10], [255, -258, 11]] },
   ],
   // Ramps sit across a corridor. `on` is 'main' or a shortcut id, `at` the fraction along it.
-  ramps: [{ on: 'main', at: 0.052 }, { on: 'main', at: 0.47 }, { on: 'main', at: 0.875 }, { on: 'bar', at: 0.27 }],
+  ramps: [{ on: 'main', at: 0.035 }, { on: 'main', at: 0.47 }, { on: 'main', at: 0.875 }, { on: 'bar', at: 0.27 }],
   // The sand bar the last ramp has to clear: from..to in metres past that ramp. Too slow and you run aground.
-  sandbar: { from: 6, to: 46 },
+  sandbar: { from: 6, to: 54 },
   // Boost cans. side: -1..1 across the corridor; big ones are red; y is height above the water.
   cans: [
-    { on: 'main', at: 0.028, side: 0 }, { on: 'main', at: 0.066, side: 0, big: true, y: 4 }, { on: 'main', at: 0.16, side: -0.5 },
+    { on: 'main', at: 0.016, side: 0 }, { on: 'main', at: 0.049, side: 0, big: true, y: 4 }, { on: 'main', at: 0.16, side: -0.5 },
     { on: 'main', at: 0.25, side: 0.5 }, { on: 'main', at: 0.33, side: 0 }, { on: 'main', at: 0.42, side: -0.5 },
     { on: 'main', at: 0.484, side: 0, big: true, y: 4 }, { on: 'main', at: 0.58, side: 0.5 }, { on: 'main', at: 0.67, side: -0.4 },
     { on: 'main', at: 0.77, side: 0.4 }, { on: 'main', at: 0.889, side: 0, big: true, y: 4 }, { on: 'main', at: 0.96, side: -0.4 },
