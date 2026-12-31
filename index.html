@@ -186,8 +186,9 @@
     <button data-action="invite"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>Send an invite link</button>
     <ol class="list" id="lobbyList"></ol>
     <button class="primary" id="lobbyStart" data-action="startOnline"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Start race</button>
-    <p>Racing at <b id="lobbyMap"></b></p>
+    <p>Racing at <b id="lobbyMap"></b>, <b id="lobbyLen"></b></p>
     <div class="pair"><button id="lobbyMapBtn" data-action="lobbyMap"><svg class="i" aria-hidden="true"><use href="#i-buoy"/></svg>Map</button><button data-action="lobbyBoat"><svg class="i" aria-hidden="true"><use href="#i-boat"/></svg>My boat</button></div>
+    <label class="row" id="lobbyLaps">Laps <select id="set-roomlaps"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
     <label class="row" id="lobbyCpu">Fill up with computer racers <input type="checkbox" id="set-roomcpu" checked></label>
     <p id="lobbyMsg" aria-live="polite"></p>
     <button data-action="menu"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Leave</button>

@@ -167,7 +167,7 @@ function driveCpu(r, dt) {
 }
 
 // --- The race. ---
-function startRace(slot = 0, of = 1) {
+function startRace(slot = 0, of = 1, laps = 0) { // laps: only a room's host changes them
   if (!room) {
     loadMap();
     const n = settings.rivals === 'off' ? 1 : RACERS, ids = Object.keys(BOATS);
@@ -178,6 +178,7 @@ function startRace(slot = 0, of = 1) {
   app.state = 'playing';
   app.menuOpen = false;
   run = newRun(course, boat, slot, of);
+  if (laps) for (const b of [run, ...rivals.map(r => r.run)]) b.laps = laps;
   record = { splits: [], path: [] };
   countdown = 3.6;
   releaseControls();
@@ -195,7 +196,7 @@ function pause() {
   if (room) app.menuOpen = true; else app.state = 'paused'; // an online race goes on without you
   releaseControls();
   audio.engine(0, false, false, true);
-  $('pauseInfo').textContent = room ? 'The race goes on while this is open.' : `Lap ${run.lap} of ${course.def.laps} · ${formatTime(run.t)}`;
+  $('pauseInfo').textContent = room ? 'The race goes on while this is open.' : `Lap ${run.lap} of ${run.laps} · ${formatTime(run.t)}`;
   document.querySelector('#pause [data-action=retry]').hidden = !!room;
   show('pause');
 }
@@ -203,7 +204,7 @@ function finish() {
   app.state = 'over';
   app.menuOpen = false;
   releaseControls();
-  const id = course.id, score = toScore(run.time), old = bestOf(id), best = score > old;
+  const id = course.id, score = toScore(run.time), old = bestOf(id), counts = run.laps === course.def.laps, best = counts && score > old; // other lengths can't be compared, so they are just for fun
   if (best) {
     save[bestKey(id)] = score;
     ghost = { boat: run.boat, splits: record.splits, path: record.path };
@@ -217,12 +218,13 @@ function finish() {
   $('overMedal').textContent = [medal && `${medal} medal!`, k && `${medalFor(k, id)} is ${formatTime(k)}`].filter(Boolean).join(' ');
   const gap = run.time - toTime(old);
   $('overBest').textContent = !old ? 'Your first time here.' : best ? `New best, ${Math.abs(gap).toFixed(2)} s faster` : `Best ${formatTime(toTime(old))} (+${gap.toFixed(2)} s)`;
+  if (!counts) { $('overMedal').textContent = `${run.laps} lap${run.laps > 1 ? 's' : ''}`; $('overBest').textContent = `Medals and best times are for ${course.def.laps}-lap races.`; }
   $('overRank').textContent = '';
   for (const e of document.querySelectorAll('#over .solo')) e.hidden = !!room;
   $('toRoom').hidden = !room;
   drawResults();
   show('over');
-  if (account.user) (async () => {
+  if (account.user && counts) (async () => {
     if (await account.post(score, modeOf(id)) && best) store.set('posted' + modeOf(id), `${account.user.id}:${score}`);
     account.sync(save);
     const st = await account.standing(modeOf(id));
@@ -240,7 +242,7 @@ const listItem = (cells, me) => {
 function drawResults() {
   $('results').replaceChildren(...(rivals.length ? order() : []).map((r, i) => listItem([['r', i + 1], ['n', r.name], ['', r.run.done ? formatTime(r.run.time) : 'racing']], r.run === run)));
   // The host keeps the race going for everyone, so it waits for the other people to finish.
-  const waiting = room?.isHost && rivals.some(r => r.id && !r.gone && !r.run.done) && run.t < run.time + 45;
+  const waiting = room?.isHost && rivals.some(r => r.id && !r.gone && !r.run.done) && run.t < run.time + 22 * run.laps;
   $('toRoom').disabled = !!waiting;
   $('toRoom').lastChild.textContent = waiting ? 'Waiting for the others' : 'Back to the room';
 }
@@ -264,7 +266,7 @@ function banner(title, sub = '', secs = 1.8) {
 }
 
 // --- Racing friends. The host's browser is the hub: it runs the computer racers and passes everyone's boat on. ---
-// host -> all   { t: 'lobby', map, cpu, players: [{ id, name, boat }] }, { t: 'go', map, grid: [{ id, name, boat }] }, { t: 'gone', slot }
+// host -> all   { t: 'lobby', map, laps, cpu, players: [{ id, name, boat }] }, { t: 'go', map, laps, grid: [{ id, name, boat }] }, { t: 'gone', slot }
 // guest -> host { t: 'me', name, boat }, and fast { t: 'p', s }; host -> all, fast: { t: 'w', s: [[slot, s], ...] }
 let room = null, lobby = null, sinceSent = 0, joining = 0;
 const cleanName = n => String(n ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 16) || 'Player';
@@ -275,10 +277,12 @@ function drawLobby() {
   $('roomCode').textContent = room.code;
   $('lobbyList').replaceChildren(...lobby.players.map((p, i) => listItem([['r', i + 1], ['n', p.name], ['', BOATS[p.boat].name]], p.id === room.me)));
   $('lobbyMap').textContent = COURSES[lobby.map].name;
-  $('lobbyMapBtn').hidden = $('lobbyStart').hidden = $('lobbyCpu').hidden = !host;
+  $('lobbyMapBtn').hidden = $('lobbyStart').hidden = $('lobbyCpu').hidden = $('lobbyLaps').hidden = !host;
+  $('lobbyLen').textContent = `${lobby.laps} lap${lobby.laps > 1 ? 's' : ''}`;
   $('lobbyMsg').textContent = host ? (lobby.players.length > 1 ? 'Start when everyone is in.' : 'Send your friends the code, or start against the computer.') : 'Waiting for the host to start.';
 }
 function tellLobby() { if (room?.isHost && app.state !== 'playing' && app.state !== 'over') room.send({ t: 'lobby', ...lobby }); }
+$('set-roomlaps').addEventListener('change', e => { if (!lobby) return; lobby.laps = +e.target.value; tellLobby(); drawLobby(); });
 setInterval(tellLobby, 2000); // said again now and then, in case a message was lost
 function toLobby() {
   app.state = 'lobby';
@@ -305,7 +309,7 @@ async function enterRoom(code, host) {
     if (mine !== joining || app.state !== 'rooms') return r.leave(); // gave up meanwhile
     room = r;
     $('roomErr').textContent = '';
-    lobby = { map, cpu: true, players: [{ id: r.me, name: myName(), boat }] };
+    lobby = { map, laps: +$('set-roomlaps').value, cpu: true, players: [{ id: r.me, name: myName(), boat }] };
     r.on('msg', onMessage);
     r.on('join', () => tellLobby());
     r.on('leave', id => {
@@ -336,10 +340,11 @@ function startOnline() { // the host
   const cpus = $('set-roomcpu').checked ? CPU_NAMES.slice(0, RACERS - people.length).map((name, i) => ({ id: '', name, boat: ids[i % 4] })) : [];
   const grid = [...people, ...cpus];
   room.locked = true;
-  room.send({ t: 'go', map: lobby.map, grid });
-  beginOnline(lobby.map, grid);
+  room.send({ t: 'go', map: lobby.map, laps: lobby.laps, grid });
+  beginOnline(lobby.map, lobby.laps, grid);
 }
-function beginOnline(id, grid) {
+const goodLaps = n => [1, 2, 3, 4, 5].includes(n) ? n : 2;
+function beginOnline(id, laps, grid) {
   const slot = grid.findIndex(p => p.id === room.me);
   if (slot < 0) return;
   map = id;
@@ -349,7 +354,7 @@ function beginOnline(id, grid) {
     : !p.id && room.isHost ? addCpu('r' + i, p.name, p.boat, i, grid.length, 'normal')
     : { key: 'r' + i, id: p.id || 'cpu', name: p.name, run: newRun(course, p.boat, i, grid.length), net: null, age: 0 }).filter(Boolean);
   room.slot = 'r' + slot;
-  startRace(slot, grid.length);
+  startRace(slot, grid.length, laps);
 }
 const pack = b => [b.x, b.y, b.z, b.h, b.vx, b.vz, b.vy, b.dist, b.steer || 0, b.done ? b.time : 0].map(v => Math.round(v * 100) / 100).concat((b.air ? 1 : 0) | (b.boosting ? 2 : 0));
 const goodState = s => Array.isArray(s) && s.length === 11 && s.every(Number.isFinite) && s.every(v => Math.abs(v) < 1e6);
@@ -369,13 +374,13 @@ function onMessage(from, m) {
   }
   if (m.t === 'lobby' && Object.hasOwn(COURSES, m.map) && Array.isArray(m.players)) {
     const moved = lobby.map !== m.map;
-    lobby = { map: m.map, players: m.players.filter(goodPlayer).slice(0, RACERS).map(tidy) };
+    lobby = { map: m.map, laps: goodLaps(m.laps), players: m.players.filter(goodPlayer).slice(0, RACERS).map(tidy) };
     if (app.state === 'lobby') {
       if (!lobby.players.some(p => p.id === room.me)) room.send({ t: 'me', name: myName(), boat }); // our hello was lost
       if (moved) { map = m.map; loadMap(); }
       drawLobby();
     }
-  } else if (m.t === 'go' && Object.hasOwn(COURSES, m.map) && Array.isArray(m.grid)) beginOnline(m.map, m.grid.slice(0, RACERS).filter(p => p && Object.hasOwn(BOATS, p.boat)).map(p => tidy({ ...p, id: String(p.id ?? '') })));
+  } else if (m.t === 'go' && Object.hasOwn(COURSES, m.map) && Array.isArray(m.grid)) beginOnline(m.map, goodLaps(m.laps), m.grid.slice(0, RACERS).filter(p => p && Object.hasOwn(BOATS, p.boat)).map(p => tidy({ ...p, id: String(p.id ?? '') })));
   else if (m.t === 'w' && Array.isArray(m.s)) { for (const e of m.s) if (Array.isArray(e) && e[0] !== room.slot) heard(e[0], e[1]); }
   else if (m.t === 'gone') { const r = rivals.find(q => q.key === m.key); if (r) r.gone = true; }
 }
@@ -564,7 +569,7 @@ function onEvent(e) {
   if (e.type === 'land') { audio.play('land', e.hard); view.splash(run, e.hard); buzz(30); }
   if (e.type === 'bump') { audio.play('bump'); view.bump(e.hard); buzz(40); }
   if (e.type === 'reset') view.reset(run);
-  if (e.type === 'lap') { audio.play('lap'); banner(e.lap === course.def.laps ? 'FINAL LAP' : `LAP ${e.lap}`); }
+  if (e.type === 'lap') { audio.play('lap'); banner(e.lap === run.laps ? 'FINAL LAP' : `LAP ${e.lap}`); }
   if (e.type === 'cut') {
     const found = e.secret && !save[e.id];
     if (e.secret) audio.play('secret');
@@ -654,7 +659,7 @@ function setGauge() {
 function drawHud() {
   const kmh = Math.round(speedOf(run) * 3.6), v = Math.min(FULL, kmh);
   $('time').textContent = formatTime(run.t);
-  $('lap').textContent = `LAP ${Math.min(run.lap, course.def.laps)}/${course.def.laps}`;
+  $('lap').textContent = `LAP ${Math.min(run.lap, run.laps)}/${run.laps}`;
   if (rivals.length) $('place').textContent = `${ordinal(order().findIndex(r => r.run === run) + 1)} of ${rivals.filter(r => !r.gone).length + 1}`;
   $('speed').textContent = kmh;
   $('gaugeFill').setAttribute('stroke-dasharray', `${v} ${FULL * 2}`);

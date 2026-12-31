@@ -8,7 +8,7 @@ The feeling: **sensation**. Speed, spray and big air, with a clock to beat. Crai
 | Maps | Five (Craig, 2026-12-31): Cutlass Cay; Splinter Isles (islands, four forks); Rustwater Yard (dead ships, two 15 m drops, a pipe back up); Bone Creek Park (dinosaurs, you race between their legs); Frostbite Sound (ice, some of it drifting). All open from the start |
 | Map screen | A turning outline of the main route in the top corner. It never shows shortcuts or forks (Craig, 2026-12-31) |
 | Rivals | Five computer boats: none, easy, normal, hard. They pick their own ways round, and ease off a little when far ahead. The ghost only runs when you race alone |
-| Friends | Rooms for up to 6 by code or link. The host picks the map and whether computer racers fill the grid. Pausing doesn't stop an online race. If the host leaves, the room closes |
+| Friends | Rooms for up to 6 by code or link. The host picks the map, 1 to 5 laps (Craig, 2026-12-31; only 2-lap times count for medals, bests and leaderboards) and whether computer racers fill the grid. Pausing doesn't stop an online race. If the host leaves, the room closes |
 | Speed gauge | Half-circle dial; red marks what only boost reaches |
 | Race | 2 laps, about a minute. Finishing times count for the leaderboard with or without rivals |
 | Gas | Always on. You steer, boost and brake |

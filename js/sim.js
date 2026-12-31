@@ -38,7 +38,7 @@ function newRun(course, boat = 'seven', slot = 0, of = 1) {
   const p = course.main[0], off = (slot - (of - 1) / 2) * 6.2;
   return {
     boat, pace: 1, x: p.x - p.tz * off, z: p.z + p.tx * off, y: levelAtS(course, 0), vy: 0, h: Math.atan2(p.tx, p.tz), vx: 0, vz: 0, yaw: 0, air: false, fuel: 0.3, boosting: false,
-    t: 0, dist: 0, s: 0, lap: 1, done: false, time: 0, pipe: false, taken: new Set(), onRamp: null, stuck: 0, aground: false, cut: null, events: [],
+    t: 0, dist: 0, s: 0, lap: 1, laps: course.def.laps, done: false, time: 0, pipe: false, taken: new Set(), onRamp: null, stuck: 0, aground: false, cut: null, events: [],
   };
 }
 
@@ -189,7 +189,7 @@ function stepRun(course, b, input, dt) {
   b.dist += d;
   b.wrong = speedOf(b) > 8 && b.vx * here.p.tx + b.vz * here.p.tz < -0.4 * speedOf(b);
   if (!b.done && b.dist >= course.length * b.lap) {
-    if (b.lap >= course.def.laps) { b.done = true; b.time = b.t; b.events.push({ type: 'finish' }); }
+    if (b.lap >= b.laps) { b.done = true; b.time = b.t; b.events.push({ type: 'finish' }); }
     else { b.lap++; b.events.push({ type: 'lap', lap: b.lap }); }
   }
 

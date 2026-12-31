@@ -51,8 +51,10 @@ async function room(browser) {
   await guests[0].click('[data-action=boatDone]');
   check('room: a boat change reaches the host', await wait(host, n => document.getElementById('lobbyList').textContent.includes(n), picked));
   await host.screenshot({ path: path.join(out, 'room-lobby.png') });
+  await host.selectOption('#set-roomlaps', '3');
+  for (const g of guests) check('room: the host sets the laps, guests see them', await wait(g, () => document.getElementById('lobbyLen').textContent === '3 laps') && !await g.isVisible('#lobbyLaps'));
   await host.click('#lobbyStart');
-  for (const p of all) check('room: the race starts with six boats', await wait(p, () => game.app.state === 'playing' && game.rivals.length === 5));
+  for (const p of all) check('room: the race starts with six boats', await wait(p, () => game.app.state === 'playing' && game.rivals.length === 5 && [game.run, ...game.rivals.map(r => r.run)].every(b => b.laps === 3)));
   // All pages move together: a slice of the race on each, then a breath for the messages.
   const go = async (secs, stop) => { for (let t = 0; t < secs; t += 0.25) { for (const p of all) if (!p.isClosed()) await p.evaluate(() => { game.app.bot ??= {}; for (let i = 0; i < 15; i++) game.update(1 / 60); }); await host.waitForTimeout(4); if (stop && await stop()) return true; } return false; };
   await go(12);
@@ -68,10 +70,11 @@ async function room(browser) {
   await guests[0].click('[data-action=resume]');
   await guests[1].close({ runBeforeUnload: true });
   check('room: someone leaving takes their boat away', await wait(host, () => game.rivals.filter(r => !r.gone).length === 4) && await wait(guests[0], () => game.rivals.filter(r => !r.gone).length === 4));
-  check('room: the rest finish', await go(90, async () => (await host.evaluate(() => game.app.state)) === 'over' && (await guests[0].evaluate(() => game.app.state)) === 'over'));
+  check('room: the rest finish', await go(130, async () => (await host.evaluate(() => game.app.state)) === 'over' && (await guests[0].evaluate(() => game.app.state)) === 'over'));
   await go(12);
   for (const p of [host, guests[0]]) { await p.evaluate(() => { for (let i = 0; i < 40; i++) game.frame(1 / 60); }); check('room: results for all five left', await p.evaluate(() => document.querySelectorAll('#results li').length === 5 && !/racing/.test(document.getElementById('results').textContent)), (await p.textContent('#results')).slice(0, 120)); }
   await guests[0].screenshot({ path: path.join(out, 'room-results.png') });
+  check('room: a 3-lap race runs the distance and leaves the 2-lap best alone', await host.evaluate(() => game.run.dist >= game.course.length * 3 && !game.save.best_isles));
   await host.click('#toRoom');
   await guests[0].click('#toRoom');
   check('room: back in the room together', await wait(host, () => document.querySelectorAll('#lobbyList li').length === 2) && await wait(guests[0], () => document.querySelectorAll('#lobbyList li').length === 2));
