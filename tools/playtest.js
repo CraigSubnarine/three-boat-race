@@ -40,6 +40,16 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await shot('settings');
     await tap('[data-action=settingsBack]');
     await tap('#main [data-action=play]');
+    const names = new Set();
+    for (let i = 0; i < 4; i++) {
+      names.add(await page.textContent('#boatName'));
+      await steps(3.2);
+      await shot(`boat${i}`);
+      await tap('[data-action=nextBoat]');
+    }
+    check(`${name}: four boats to pick from, and round again`, names.size === 4 && names.has(await page.textContent('#boatName')));
+    check(`${name}: the boat screen fits`, await page.evaluate(() => { const e = document.getElementById('boats'); return e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth; }));
+    await tap('#boats [data-action=race]');
     await steps(0.5);
     await shot('countdown');
     check(`${name}: waits for the countdown`, await page.evaluate(() => game.run.t === 0));
@@ -105,7 +115,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await shot('over');
     const first = await page.evaluate(() => ({ state: game.app.state, best: game.save.best, cave: game.save.cave, bar: game.save.bar, splits: game.ghost?.splits.length }));
     check(`${name}: finishes, saves the best and both shortcuts`, first.state === 'over' && first.best > 0 && first.cave && first.bar && first.splits >= 7, JSON.stringify(first));
-    await tap('#over [data-action=play]');
+    await tap('#over [data-action=race]');
     await page.evaluate(() => { game.app.bot = {}; });
     await steps(20);
     await shot('ghost');

@@ -42,23 +42,45 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); // also runs backwards when a > b
   return t * t * (3 - 2 * t); };
 
+// Wear for painted things: streaks running down, rust blooms, chips and scratches over whatever is drawn already.
+function grime(g, w, h, { streaks = 30, rust = 8, scratches = 30, dark = 0.4 } = {}) {
+  for (let i = 0; i < streaks; i++) {
+    const x = rand() * w, y = rand() * h * 0.6, l = h * (0.15 + rand() * 0.5), s = g.createLinearGradient(0, y, 0, y + l);
+    s.addColorStop(0, `rgb(38 28 20 / ${dark * (0.4 + rand() * 0.6)})`); s.addColorStop(1, 'rgb(38 28 20 / 0)');
+    g.fillStyle = s; g.fillRect(x, y, 1 + rand() * 5, l);
+  }
+  for (let i = 0; i < rust; i++) {
+    const x = rand() * w, y = rand() * h;
+    for (let k = 0; k < 26; k++) { g.fillStyle = `rgb(${96 + rand() * 60} ${46 + rand() * 26} ${18 + rand() * 14} / .55)`; g.beginPath(); g.arc(x + (rand() - 0.5) * 22, y + (rand() - 0.5) * 16, 1 + rand() * 4, 0, 7); g.fill(); }
+  }
+  for (let i = 0; i < scratches; i++) {
+    const x = rand() * w, y = rand() * h, a = rand() * 7, l = 5 + rand() * 26;
+    g.strokeStyle = rand() > 0.5 ? 'rgb(225 220 205 / .5)' : 'rgb(22 18 16 / .6)'; g.lineWidth = 0.6 + rand();
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.3); g.stroke();
+  }
+}
+export const rustyMetal = () => canvasTexture(128, 128, (g, w) => { // sheet metal: roofs and oil drums, tinted by the material
+  for (let x = 0; x < w; x += 8) { const s = g.createLinearGradient(x, 0, x + 8, 0); s.addColorStop(0, '#8f8b84'); s.addColorStop(0.5, '#d2cdc2'); s.addColorStop(1, '#77726b'); g.fillStyle = s; g.fillRect(x, 0, 8, w); }
+  grime(g, w, w, { streaks: 60, rust: 30, scratches: 40, dark: 0.6 });
+}, true);
 export const sand = () => pixels(256, 256, (u, v) => {
   const n = fbm(u, v, 6), ripple = Math.sin((v * 14 + fbm(u, v, 4) * 2.2) * Math.PI * 2) * 0.5 + 0.5;
-  const c = mix([205, 172, 112], [250, 228, 172], n * 0.65 + ripple * 0.35), g = (rand() - 0.5) * 26;
-  return c.map(k => k + g);
+  const c = mix([138, 112, 76], [206, 180, 132], n * 0.7 + ripple * 0.3), g = (rand() - 0.5) * 34;
+  const weed = smooth(0.6, 0.72, fbm(u, v, 9, 12, 4)) * 0.55, pebble = rand() > 0.985 ? -46 : 0; // washed-up weed and stones
+  return mix(c, [70, 58, 40], weed).map(k => k + g + pebble);
 });
 export const grass = () => canvasTexture(256, 256, (g, w) => {
-  g.fillStyle = '#4c7a2a'; g.fillRect(0, 0, w, w);
+  g.fillStyle = '#4a5126'; g.fillRect(0, 0, w, w);
   for (let i = 0; i < 5200; i++) { // blades, wrapped so the tile joins
     const x = rand() * w, y = rand() * w, n = fbm(x / w, y / w, 5), l = 5 + rand() * 9, a = (rand() - 0.5) * 6;
-    g.strokeStyle = `hsl(${74 + rand() * 34 + n * 14} ${46 + rand() * 24}% ${14 + n * 30 + rand() * 12}%)`;
+    g.strokeStyle = `hsl(${50 + rand() * 34 + n * 14} ${26 + rand() * 22}% ${11 + n * 26 + rand() * 13}%)`;
     g.lineWidth = 1 + rand();
     for (const dx of [0, w, -w]) for (const dy of [0, w]) { g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(x + dx + a, y + dy - l); g.stroke(); }
   }
 }, true);
 export const rock = () => pixels(256, 256, (u, v) => {
   const n = fbm(u, v, 4, 4, 5), layer = fbm(u, v, 2, 14, 3), crack = Math.abs(fbm(u, v, 5, 7, 4) - 0.5) * 2;
-  const c = mix(mix([84, 72, 66], [176, 158, 136], n * 0.6 + layer * 0.4), [44, 38, 38], 1 - smooth(0.02, 0.14, crack));
+  const c = mix(mix([58, 52, 50], [144, 132, 116], n * 0.6 + layer * 0.4), [44, 38, 38], 1 - smooth(0.02, 0.14, crack));
   const moss = smooth(0.56, 0.72, fbm(u + 0.5, v, 3)) * 0.5, g = (rand() - 0.5) * 18;
   return mix(c, [92, 108, 52], moss).map(k => k + g);
 });
@@ -85,13 +107,14 @@ export const hutWall = () => canvasTexture(128, 128, (g, w) => { // white boards
   g.fillStyle = '#f8f4e6'; g.fillRect(68, 42, 46, 42); g.fillStyle = '#1d4458'; g.fillRect(73, 47, 36, 32);
   g.fillStyle = 'rgb(190 235 255 / .65)'; g.beginPath(); g.moveTo(73, 72); g.lineTo(98, 47); g.lineTo(109, 47); g.lineTo(80, 79); g.lineTo(73, 79); g.fill();
   g.fillStyle = '#f8f4e6'; g.fillRect(89, 47, 3, 32);
-  const s = g.createLinearGradient(0, 0, 0, 36); s.addColorStop(0, 'rgb(0 0 0 / .5)'); s.addColorStop(1, 'transparent'); g.fillStyle = s; g.fillRect(0, 0, w, 36); // painted shade under the eaves
+  const s = g.createLinearGradient(0, 0, 0, 36); s.addColorStop(0, 'rgb(0 0 0 / .5)'); s.addColorStop(1, 'transparent'); g.fillStyle = s; g.fillRect(0, 0, w, 36);
+  grime(g, w, w, { streaks: 70, rust: 7, scratches: 50, dark: 0.55 }); // above: painted shade under the eaves
 });
 export const frond = () => canvasTexture(256, 128, (g, w, h) => {
   for (let i = 0; i < 150; i++) {
     const t = i / 150, x = 4 + t * 236, len = Math.sin(Math.min(1, t * 1.25 + 0.16) * Math.PI) * 58 + 6;
     for (const s of [-1, 1]) {
-      g.strokeStyle = `hsl(${82 + rand() * 24} ${50 + rand() * 18}% ${20 + rand() * 24}%)`;
+      g.strokeStyle = `hsl(${62 + rand() * 32} ${30 + rand() * 20}% ${14 + rand() * 24}%)`;
       g.lineWidth = 3;
       g.beginPath(); g.moveTo(x, h / 2); g.quadraticCurveTo(x + 12, h / 2 + s * len * 0.6, x + 26 + rand() * 6, h / 2 + s * len); g.stroke();
     }
@@ -101,11 +124,11 @@ export const frond = () => canvasTexture(256, 128, (g, w, h) => {
 export const bush = () => canvasTexture(128, 128, (g, w) => {
   for (let i = 0; i < 260; i++) {
     const a = -Math.PI / 2 + (rand() - 0.5) * 2.5, l = 30 + rand() * 72, x = 64 + (rand() - 0.5) * 26;
-    g.strokeStyle = `hsl(${78 + rand() * 40} ${44 + rand() * 22}% ${14 + (l / 100) * 24 + rand() * 10}%)`;
+    g.strokeStyle = `hsl(${58 + rand() * 44} ${28 + rand() * 20}% ${14 + (l / 100) * 24 + rand() * 10}%)`;
     g.lineWidth = 2 + rand() * 4;
     g.beginPath(); g.moveTo(x, w); g.quadraticCurveTo(x + Math.cos(a) * l * 0.4, w + Math.sin(a) * l, x + Math.cos(a) * l, w + Math.sin(a) * l * 0.85); g.stroke();
   }
-  for (let i = 0; i < 9; i++) { g.fillStyle = ['#ff4f7b', '#ffd34d', '#ff8a3d'][i % 3]; g.beginPath(); g.arc(30 + rand() * 68, 50 + rand() * 45, 4, 0, 7); g.fill(); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = ['#a83a4c', '#b8963a', '#a8592c'][i % 3]; g.beginPath(); g.arc(30 + rand() * 68, 50 + rand() * 45, 4, 0, 7); g.fill(); }
 });
 // The sea's surface: red and green lean the light (a normal map), blue is the bright web of caustics.
 export function water() {
@@ -150,18 +173,18 @@ export function sky(sun) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const u = x / W, lat = (0.5 - y / H) * Math.PI, lon = (u - 0.5) * Math.PI * 2, up = Math.sin(lat);
       let c;
-      if (lat <= 0) c = mix([150, 196, 208], [16, 74, 112], smooth(0, 0.5, -up));
+      if (lat <= 0) c = mix([138, 150, 146], [18, 46, 58], smooth(0, 0.5, -up));
       else {
-        c = mix([222, 236, 236], [104, 180, 232], smooth(0, 0.22, up));
-        c = mix(c, [26, 92, 190], smooth(0.18, 0.95, up));
+        c = mix([226, 206, 172], [140, 164, 174], smooth(0, 0.26, up));
+        c = mix(c, [48, 78, 112], smooth(0.18, 0.95, up));
         const cos = Math.sin(lat) * Math.sin(sunLat) + Math.cos(lat) * Math.cos(sunLat) * Math.cos(lon - sunLon), near = Math.max(0, cos);
-        const v = 0.9 / (up + 0.28), n = fbm(u, v / 6, 14, 14, 5), cover = smooth(0.5, 0.68, n) * smooth(0.015, 0.12, up) * smooth(1, 0.5, up);
+        const v = 0.9 / (up + 0.28), n = fbm(u, v / 6, 14, 14, 5), cover = smooth(0.38, 0.62, n) * smooth(0.01, 0.1, up);
         const lit = cover && fbm(u + (sunLon > lon ? 0.004 : -0.004), (v - 0.06) / 6, 14, 14, 5);
-        if (cover) c = mix(c, mix([168, 184, 206], [255, 252, 244], clamp(0.62 + (n - lit) * 9 + near * 0.2)), cover * 0.95);
-        c = mix(c, [255, 240, 204], near ** 14 * 0.55);
+        if (cover) c = mix(c, mix([70, 78, 90], [238, 222, 196], clamp(0.42 + (n - lit) * 10 + near * 0.35 - smooth(0.55, 0.8, n) * 0.35)), cover * 0.95);
+        c = mix(c, [255, 214, 150], near ** 12 * 0.6);
         c = mix(c, [255, 252, 236], clamp(near ** 160 * 0.9 + smooth(0.9983, 0.9992, cos)));
         const ridge = ridges[x];
-        c = mix(c, mix([118, 160, 182], [182, 208, 214], clamp(1 - up / ridge)), smooth(ridge + 0.007, ridge - 0.003, up));
+        c = mix(c, mix([96, 108, 112], [186, 180, 160], clamp(1 - up / ridge)), smooth(ridge + 0.007, ridge - 0.003, up));
       }
       img.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
     }
@@ -171,22 +194,32 @@ export function sky(sun) {
   return t;
 }
 
-// The boat's paint. x runs stern to bow; y runs from the keel up the right side, over the deck and down the left.
-export const livery = () => canvasTexture(512, 256, (g, w, h) => {
+// The boat's paint. x runs stern to bow; y runs from the keel up one side, over the deck and down the other:
+// 0-0.1 bottom, 0.1-0.26 side, 0.26-0.3 rub rail, 0.3-0.7 deck.
+export const livery = ({ base, main, trim, number, teeth }) => canvasTexture(1024, 512, (g, w, h) => {
   const band = (a, b, color) => { g.fillStyle = color; g.fillRect(0, a * h, w, (b - a) * h); };
-  band(0, 1, '#f4f6f8');
+  band(0, 1, base);
   for (const flip of [false, true]) {
     g.save();
     if (flip) { g.translate(0, h); g.scale(1, -1); }
-    band(0.1, 0.3, '#e0144c');
-    g.fillStyle = '#ffc21a'; // a swoosh along the side
-    g.beginPath(); g.moveTo(0, 0.11 * h); g.bezierCurveTo(200, 0.11 * h, 260, 0.27 * h, 512, 0.2 * h); g.lineTo(512, 0.24 * h); g.bezierCurveTo(260, 0.31 * h, 150, 0.2 * h, 0, 0.19 * h); g.fill();
+    band(0, 0.1, '#23262b');
+    g.fillStyle = main; g.beginPath(); g.moveTo(0, 0.1 * h); g.lineTo(w, 0.1 * h); g.lineTo(w, 0.2 * h); g.lineTo(620, 0.17 * h); g.lineTo(480, 0.26 * h); g.lineTo(0, 0.26 * h); g.fill(); // the side, slashed towards the bow
+    g.fillStyle = trim; g.beginPath(); g.moveTo(500, 0.26 * h); g.lineTo(640, 0.17 * h); g.lineTo(w, 0.2 * h); g.lineTo(w, 0.215 * h); g.lineTo(670, 0.19 * h); g.lineTo(560, 0.26 * h); g.fill();
+    band(0.265, 0.3, '#1d1f23');
     g.restore();
   }
-  band(0.3, 0.7, '#ffc21a');
-  g.fillStyle = '#e0144c'; g.beginPath(); g.moveTo(512, 0.3 * h); g.lineTo(330, 0.3 * h); g.lineTo(420, 0.5 * h); g.lineTo(330, 0.7 * h); g.lineTo(512, 0.7 * h); g.fill();
-  band(0.44, 0.47, '#ffffff'); band(0.53, 0.56, '#ffffff');
-  g.fillStyle = '#16203c'; g.font = 'italic 900 44px system-ui, sans-serif'; g.textAlign = 'center';
-  g.save(); g.translate(300, h / 2); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 29, 0, 7); g.fill(); g.rotate(Math.PI / 2); g.fillStyle = '#16203c'; g.fillText('7', 0, 15); g.restore();
-  g.fillStyle = 'rgb(0 0 0 / .22)'; for (const y of [0.1, 0.3, 0.7, 0.9]) g.fillRect(0, y * h - 1, w, 2); // panel lines
+  g.fillStyle = main; g.beginPath(); g.moveTo(w, 0.3 * h); g.lineTo(700, 0.36 * h); g.lineTo(0, 0.38 * h); g.lineTo(0, 0.62 * h); g.lineTo(700, 0.64 * h); g.lineTo(w, 0.7 * h); g.fill(); // foredeck arrow
+  g.fillStyle = trim; for (const y of [0.455, 0.525]) g.fillRect(470, y * h, w - 470, 0.02 * h);
+  if (number) {
+  g.fillStyle = '#dcd6c8'; g.beginPath(); g.ellipse(745, h / 2, 40, 58, 0, 0, 7); g.fill();
+  g.save(); g.translate(745, h / 2); g.rotate(Math.PI / 2); g.scale(1.25, 1); g.fillStyle = '#16181c'; g.font = 'italic 900 74px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(number, 0, 26); g.restore();
+  }
+  if (teeth) for (const y of [0.13, 0.87]) { // a warplane's grin on each side of the bow
+    g.fillStyle = '#5a1016'; g.fillRect(770, (y - 0.055) * h, 200, 0.11 * h);
+    g.fillStyle = '#e8e2d2';
+    for (let x = 770; x < 970; x += 25) for (const d of [-1, 1]) { g.beginPath(); g.moveTo(x, (y + d * 0.055) * h); g.lineTo(x + 25, (y + d * 0.055) * h); g.lineTo(x + 12, (y + d * 0.005) * h); g.fill(); }
+  }
+  const soot = g.createLinearGradient(0, 0, 330, 0); soot.addColorStop(0, 'rgb(18 14 12 / .75)'); soot.addColorStop(1, 'rgb(18 14 12 / 0)'); g.fillStyle = soot; g.fillRect(0, 0, w, h); // from the exhausts
+  for (const [x, y, a, b] of [[560, 0.62, 70, 26], [250, 0.15, 100, 26], [800, 0.84, 90, 22]]) { g.fillStyle = '#7d7a74'; g.fillRect(x, y * h, a, b); } // bare primer
+  grime(g, w, h, { streaks: 40, rust: 16, scratches: 330, dark: 0.4 });
 });

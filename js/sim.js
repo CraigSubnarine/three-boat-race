@@ -6,12 +6,20 @@ const BOAT = {
   grip: 3.4, // how fast sideways sliding dies (lower = driftier)
   gravity: 25, launch: 0.2, // ramp: upward speed = forward speed x launch
   burn: 0.3, smallCan: 0.25, bigCan: 0.6, hull: 1.6,
+  bump: 1, // how much of its speed a hit on the shore costs
+};
+// The fleet: each boat is BOAT with its own numbers. The bars on the boat screen are worked out from these.
+const BOATS = {
+  seven: { ...BOAT, name: 'Lucky Seven', line: 'The all-rounder. Good at everything, spooked by nothing.' },
+  hummingbird: { ...BOAT, name: 'Hummingbird', line: 'Light and twitchy. Turns on a coin, flies off ramps, hates walls.', speed: 45, boostSpeed: 67, accel: 34, turn: 2.05, brakeTurn: 3, grip: 4.4, launch: 0.215, bump: 1.6 },
+  marlin: { ...BOAT, name: 'Black Marlin', line: 'A dragster with a spear for a nose. Fastest of all, if you can turn it.', speed: 46, boostSpeed: 72, accel: 16, turn: 1.6, brakeTurn: 2.4, grip: 3.1, launch: 0.185, bump: 1.2 },
+  grouper: { ...BOAT, name: 'Iron Grouper', line: 'Half boat, half bomber. Slow to wake, sips boost, shrugs off the shore.', speed: 43, boostSpeed: 69, accel: 18, turn: 1.65, brakeTurn: 2.5, burn: 0.24, launch: 0.185, bump: 0.3 },
 };
 
-function newRun(course) {
+function newRun(course, boat = 'seven') {
   const p = course.main[0];
   return {
-    x: p.x, z: p.z, y: 0, vy: 0, h: Math.atan2(p.tx, p.tz), vx: 0, vz: 0, yaw: 0, air: false, fuel: 0.3, boosting: false,
+    boat, x: p.x, z: p.z, y: 0, vy: 0, h: Math.atan2(p.tx, p.tz), vx: 0, vz: 0, yaw: 0, air: false, fuel: 0.3, boosting: false,
     t: 0, dist: 0, s: 0, lap: 1, done: false, taken: new Set(), onRamp: null, stuck: 0, aground: false, cut: null, events: [],
   };
 }
@@ -22,6 +30,7 @@ const speedOf = b => Math.hypot(b.vx, b.vz);
 function stepRun(course, b, input, dt) {
   b.events.length = 0;
   if (b.done) return;
+  const S = BOATS[b.boat];
   b.t += dt;
   const fx = Math.sin(b.h), fz = Math.cos(b.h);
   let fwd = b.vx * fx + b.vz * fz, side = b.vx * -fz + b.vz * fx; // along the boat, and to its right
@@ -29,34 +38,34 @@ function stepRun(course, b, input, dt) {
   const boosting = input.boost && b.fuel > 0;
   if (boosting && !b.boosting) b.events.push({ type: 'boost' });
   b.boosting = boosting;
-  if (boosting) b.fuel = Math.max(0, b.fuel - BOAT.burn * dt);
+  if (boosting) b.fuel = Math.max(0, b.fuel - S.burn * dt);
 
   // Helm: slower to answer in the air, and weaker when barely moving.
   const steer = Math.max(-1, Math.min(1, input.steer || 0));
-  const rate = (input.brake ? BOAT.brakeTurn : BOAT.turn) * Math.min(1, 0.35 + Math.abs(fwd) / 18) * (b.air ? 0.45 : 1);
-  b.yaw += (-steer * rate - b.yaw) * Math.min(1, BOAT.turnResponse * dt);
+  const rate = (input.brake ? S.brakeTurn : S.turn) * Math.min(1, 0.35 + Math.abs(fwd) / 18) * (b.air ? 0.45 : 1);
+  b.yaw += (-steer * rate - b.yaw) * Math.min(1, S.turnResponse * dt);
   b.h += b.yaw * dt;
 
   if (!b.air) {
-    const top = boosting ? BOAT.boostSpeed : BOAT.speed;
-    if (input.brake) fwd -= fwd * BOAT.brakeDrag * dt;
-    else if (fwd < top) fwd = Math.min(top, fwd + (boosting ? BOAT.boostAccel : BOAT.accel) * dt);
+    const top = boosting ? S.boostSpeed : S.speed;
+    if (input.brake) fwd -= fwd * S.brakeDrag * dt;
+    else if (fwd < top) fwd = Math.min(top, fwd + (boosting ? S.boostAccel : S.accel) * dt);
     if (fwd > top) fwd -= (fwd - top) * Math.min(1, 1.2 * dt); // boost speed bleeds off, not snaps
-    side *= Math.exp(-BOAT.grip * dt);
+    side *= Math.exp(-S.grip * dt);
     b.vx = fx * fwd - fz * side;
     b.vz = fz * fwd + fx * side;
-  } else if (boosting && fwd < BOAT.boostSpeed) { // boost still pushes in the air
-    b.vx += fx * BOAT.boostAccel * 0.4 * dt;
-    b.vz += fz * BOAT.boostAccel * 0.4 * dt;
+  } else if (boosting && fwd < S.boostSpeed) { // boost still pushes in the air
+    b.vx += fx * S.boostAccel * 0.4 * dt;
+    b.vz += fz * S.boostAccel * 0.4 * dt;
   }
   b.x += b.vx * dt;
   b.z += b.vz * dt;
 
   // Which corridor are we in? The loop first, else the shortcut we're deepest inside.
   const m = nearest(course.main, b.x, b.z);
-  let inside = m.d - m.p.w + BOAT.hull, here = { p: m.p, d: m.d, cut: null };
+  let inside = m.d - m.p.w + S.hull, here = { p: m.p, d: m.d, cut: null };
   for (const c of course.cuts) {
-    const n = nearest(c.path, b.x, b.z), over = n.d - n.p.w + BOAT.hull;
+    const n = nearest(c.path, b.x, b.z), over = n.d - n.p.w + S.hull;
     if (over < inside && inside > 0) { inside = over; here = { p: n.p, d: n.d, cut: c }; }
   }
   if (inside > 0 && b.y < 4) { // shore: slide along it, lose speed by how square the hit was
@@ -67,7 +76,7 @@ function stepRun(course, b, input, dt) {
     if (into > 0) {
       b.vx -= nx * into * 1.25;
       b.vz -= nz * into * 1.25;
-      const keep = 1 - Math.min(0.35, into / 60);
+      const keep = 1 - Math.min(0.35, into / 60) * S.bump;
       b.vx *= keep;
       b.vz *= keep;
       if (into > 6) b.events.push({ type: 'bump', hard: into });
@@ -96,13 +105,13 @@ function stepRun(course, b, input, dt) {
     const v = speedOf(b);
     if (v > 12 && b.vx * b.onRamp.tx + b.vz * b.onRamp.tz > 0) {
       b.air = true;
-      b.vy = v * BOAT.launch;
+      b.vy = v * S.launch;
       b.events.push({ type: 'jump' });
     }
     b.onRamp = null;
   }
   if (b.air) {
-    b.vy -= BOAT.gravity * dt;
+    b.vy -= S.gravity * dt;
     b.y += b.vy * dt;
     if (b.y <= water && b.vy < 0) {
       b.events.push({ type: 'land', hard: -b.vy });
@@ -125,7 +134,7 @@ function stepRun(course, b, input, dt) {
     const key = `${b.lap}:${i}`;
     if (b.taken.has(key) || Math.hypot(c.x - b.x, c.z - b.z) > 4.5 || Math.abs((c.y || 0) - b.y) > 4) return;
     b.taken.add(key);
-    b.fuel = Math.min(1, b.fuel + (c.big ? BOAT.bigCan : BOAT.smallCan));
+    b.fuel = Math.min(1, b.fuel + (c.big ? S.bigCan : S.smallCan));
     b.events.push({ type: 'can', big: !!c.big, index: i });
   });
 

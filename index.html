@@ -42,6 +42,14 @@
   #boardList li.me { box-shadow: inset 0 0 0 3px var(--hot); }
   #boardList .r { width: 1.6em; } #boardList .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  /* The boat screen leaves room to see the boat: panel at the bottom on a tall screen, on the right on a wide one. */
+  #ui:has(#boats:not([hidden])) { align-items: flex-end; background: none; }
+  @media (min-aspect-ratio: 1/1) { #ui:has(#boats:not([hidden])) { align-items: center; justify-content: flex-end; } #boats { width: min(360px, 44%); } }
+  .picker { display: flex; align-items: center; gap: 6px; } .picker h2 { flex: 1; font-size: 1.7rem; margin: 0; } .picker button { width: 52px; padding: 0; }
+  #boatLine { min-height: 2.8em; }
+  #boatStats { display: grid; gap: 4px; font-weight: 800; font-size: .95rem; text-align: left; }
+  #boatStats div { display: flex; align-items: center; justify-content: space-between; } #boatStats meter { width: 58%; height: 16px; }
+
   #hud { position: fixed; z-index: 1; inset: 0; pointer-events: none; color: #fff; font-family: "Lilita One", Nunito, sans-serif; text-shadow: 0 2px 0 rgb(0 30 50 / .65), 0 0 8px rgb(0 30 50 / .4); }
   #clock { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); line-height: 1.1; }
   #clock, #speedo { background: rgb(5 45 70 / .5); border-radius: 14px; padding: 6px 12px; }
@@ -65,6 +73,7 @@
   #knob { position: absolute; left: 46px; top: 2px; width: 30px; height: 30px; border-radius: 50%; background: rgb(255 255 255 / .7); }
   @media (max-height: 520px) {
     .screen { padding: 14px; gap: 8px; } #main { width: min(560px, 100%); } h1 { font-size: 2.3rem; } #main h1 br, #main .tag { display: none; } #main .big, #main #secrets { line-height: 1.1; } #main a { padding: 4px; }
+    #boats { gap: 5px; } #boatLine { font-size: .85rem; line-height: 1.2; min-height: 2.4em; } #boatStats { gap: 0; font-size: .82rem; }
     #banner { top: 8%; } #bannerTitle { font-size: 2.1rem; } #time { font-size: 1.7rem; }
   }
 </style>
@@ -102,6 +111,14 @@
     <a href="../">&larr; Back to Arcade</a>
   </section>
 
+  <section class="screen" id="boats" hidden>
+    <div class="picker"><button data-action="prevBoat" aria-label="Previous boat">&#9664;</button><h2 id="boatName" aria-live="polite"></h2><button data-action="nextBoat" aria-label="Next boat">&#9654;</button></div>
+    <p id="boatLine"></p>
+    <div id="boatStats"></div>
+    <button class="primary" data-action="race">Race</button>
+    <button data-action="menu">Back</button>
+  </section>
+
   <section class="screen" id="settings" hidden>
     <h2>SETTINGS</h2>
     <label class="row">Steering <select id="set-steer"><option value="touch">Touch</option><option value="tilt">Tilt</option></select></label>
@@ -133,7 +150,8 @@
     <p class="big" id="overMedal"></p>
     <p id="overBest"></p>
     <p id="overRank"></p>
-    <button class="primary" data-action="play">Race again</button>
+    <button class="primary" data-action="race">Race again</button>
+    <button data-action="play">Change boat</button>
     <button class="signin" data-action="signin" hidden>Sign in to post your best</button>
     <div class="pair"><button data-action="board">Leaderboard</button><button data-action="menu">Main menu</button></div>
   </section>

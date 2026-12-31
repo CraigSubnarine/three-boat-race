@@ -16,11 +16,18 @@ The feeling: **sensation**. Speed, spray and big air, with a clock to beat. Crai
 | Hints | None on screen. A gap in the buoys gives each one away, and the menu counts shortcuts found |
 | Hitting the shore | You slide along it and lose speed. No damage, no crashes. Stuck for 2.5 s puts you back on course |
 | Medals | Gold 1:13, Silver 1:22, Bronze 1:35. The test bot does 1:24 without shortcuts and 1:09 with both |
-| Look | PlayStation 2 (Craig, 2026-12-31): painted textures, reflections, haze, sun glare, a soft 480-line picture. Settings > Picture has a Sharp option |
+| Boats | Four, all fully enclosed, each with its own outline and stats (Craig, 2026-12-31, inspired by Hydro Thunder; names and designs are our own). Pick one after Play; "Race again" keeps it |
+| Lucky Seven | Red offshore racer. The all-rounder |
+| Hummingbird | Yellow hydroplane. Best pick-up and turning, biggest jumps, lowest top speed, hurt most by the shore |
+| Black Marlin | Blue dragster with a spear nose. Fastest, slow to pick up, hardest to turn |
+| Iron Grouper | Green bomber-boat with a shark grin. Boost lasts 25% longer, barely slowed by the shore, slow to pick up |
+| Balance | The test bot finishes within 1.5 s in all four, so they share one leaderboard. The ghost shows the boat it was set in |
+| Boosters | Two jets swing up out of the deck while you boost |
+| Look | PlayStation 2 (Craig, 2026-12-31): painted textures, reflections, haze, sun glare, a soft 480-line picture. Gritty (Craig, 2026-12-31): heavy late-afternoon sky, dark sea, worn paint, rust, film grain. Settings > Picture has a Sharp option |
 | Boost feel | The edges of the picture streak, the view widens, the boat pulls away from the camera, plus a shake, a thump and a buzz |
 | Sound | Engine, spray, chimes and a short steel-pan tune, all made in code |
 
 ## Later (not started)
 
 - Online racing (rooms from `arcade.js` games), which the brief puts after v1.
-- More courses and boats, a daily challenge.
+- More courses, a daily challenge, boats to unlock.

@@ -17,7 +17,9 @@ let save = { best: 0, cave: false, bar: false, ...store.get('save', {}) }; // be
 let ghost = store.get('ghost', null); // { splits: [...], path: [x, z, y, h, ...] } at 10 a second, from the best run on this device
 
 const app = { state: 'menu', manual: false };
-let run = newRun(course), record = null, countdown = 0, view, settingsFrom = 'main', boardFrom = 'main';
+let boat = store.get('boat', 'seven');
+if (!Object.hasOwn(BOATS, boat)) boat = 'seven';
+let run = newRun(course, boat), record = null, countdown = 0, view, settingsFrom = 'main', boardFrom = 'main';
 
 // --- Account and leaderboard (arcade.js). Never blocks play. ---
 const account = createArcade('three-boat-race', async () => {
@@ -51,15 +53,38 @@ function drawMenu() {
 }
 function toMenu() {
   app.state = 'menu';
-  run = newRun(course);
+  run = newRun(course, boat);
   view.reset(run);
   $('banner').hidden = true;
   drawMenu();
   show('main');
 }
+// The boat screen: Play opens it, "Race again" skips it.
+const STATS = [['Top speed', b => b.speed + b.boostSpeed], ['Pick-up', b => b.accel], ['Turning', b => b.turn * b.grip], ['Boost time', b => 1 / b.burn], ['Toughness', b => -b.bump]];
+function pickBoat(step = 0) {
+  const ids = Object.keys(BOATS), all = Object.values(BOATS);
+  boat = ids[(ids.indexOf(boat) + step + ids.length) % ids.length];
+  store.set('boat', boat);
+  app.state = 'boats';
+  run = newRun(course, boat);
+  run.h += 2.4; // three-quarter view
+  view.reset(run);
+  $('banner').hidden = true;
+  $('boatName').textContent = BOATS[boat].name;
+  $('boatLine').textContent = BOATS[boat].line;
+  $('boatStats').replaceChildren(...STATS.map(([label, of]) => {
+    const vals = all.map(of), low = Math.min(...vals), row = document.createElement('div'), bar = document.createElement('meter');
+    row.textContent = label;
+    bar.max = 1;
+    bar.value = 0.25 + 0.75 * (of(BOATS[boat]) - low) / (Math.max(...vals) - low);
+    bar.setAttribute('aria-label', label);
+    row.append(bar);
+    return row;
+  }));
+}
 function startRace() {
   app.state = 'playing';
-  run = newRun(course);
+  run = newRun(course, boat);
   record = { splits: [], path: [] };
   countdown = 3.6;
   releaseControls();
@@ -83,7 +108,7 @@ function finish() {
   const score = toScore(run.t), old = save.best, best = score > old;
   if (best) {
     save.best = score;
-    ghost = { splits: record.splits, path: record.path };
+    ghost = { boat, splits: record.splits, path: record.path };
     store.set('ghost', ghost);
   }
   store.set('save', save);
@@ -130,7 +155,10 @@ function banner(title, sub = '', secs = 1.8) {
 }
 
 const actions = {
-  play: startRace,
+  play() { pickBoat(); show('boats'); },
+  prevBoat() { pickBoat(-1); },
+  nextBoat() { pickBoat(1); },
+  race: startRace,
   resume() { app.state = 'playing'; show(null); },
   retry: startRace,
   unstick() { resetBoat(course, run); view.reset(run); actions.resume(); },
@@ -237,6 +265,7 @@ window.addEventListener('keydown', e => {
   if (e.target.closest?.('input[type=text], textarea, select')) return;
   audio.start();
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (app.state === 'playing') pause(); else if (app.state === 'paused') actions.resume(); return; }
+  if (app.state === 'boats' && /^Arrow(Left|Right)$/.test(e.code)) pickBoat(e.code === 'ArrowLeft' ? -1 : 1);
   if (app.state !== 'playing') return;
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   keys.add(e.code);
@@ -276,7 +305,7 @@ function ghostPose() {
   const i = Math.floor(run.t * 10), k = run.t * 10 - i, p = ghost.path;
   if ((i + 2) * 4 > p.length) return null;
   const at = n => p[i * 4 + n], to = n => p[i * 4 + 4 + n], turn = to(3) - at(3);
-  return [0, 1, 2].map(n => at(n) + (to(n) - at(n)) * k).concat(at(3) + Math.atan2(Math.sin(turn), Math.cos(turn)) * k);
+  return [0, 1, 2].map(n => at(n) + (to(n) - at(n)) * k).concat(at(3) + Math.atan2(Math.sin(turn), Math.cos(turn)) * k, BOATS[ghost.boat] ? ghost.boat : 'seven');
 }
 let steerNow = 0;
 function update(dt) {
@@ -284,7 +313,14 @@ function update(dt) {
     const input = botInput(course, run);
     steerNow = input.steer;
     stepRun(course, run, input, dt);
-    if (run.done) { run = newRun(course); view.reset(run); }
+    if (run.done) { run = newRun(course, boat); view.reset(run); }
+    return;
+  }
+  if (app.state === 'boats') { // turning on the spot, showing off its boosters now and then
+    run.t += dt;
+    run.h += 0.6 * dt;
+    run.y = waveHeight(run.x, run.z, run.t);
+    run.boosting = run.t % 4 > 2.4;
     return;
   }
   if (app.state !== 'playing') return;
@@ -328,9 +364,9 @@ function frame(dt) {
   // Long frames are split, so handling feels the same on a slow phone.
   const n = Math.max(1, Math.ceil(dt * 70));
   for (let i = 0; i < n; i++) update(dt / n);
-  const moving = app.state === 'playing' || app.state === 'menu';
+  const moving = app.state !== 'paused' && app.state !== 'over';
   if (app.state === 'playing') { drawHud(); audio.engine(speedOf(run), run.boosting, run.air, false); } else audio.engine(0, false, false, true);
-  view.render(run, app.state === 'menu' ? null : ghostPose(), moving ? dt : 0, steerNow);
+  view.render(run, app.state === 'menu' || app.state === 'boats' ? null : ghostPose(), moving ? dt : 0, app.state === 'boats' ? 0 : steerNow, app.state === 'boats');
 }
 
 view = createView($('view'), course);

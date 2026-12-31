@@ -29,10 +29,10 @@ export function createPicture(renderer) {
     void main() { vec3 c = vec3(0.0); float t = 0.0;
       for (int i = -5; i <= 5; i++) { float w = exp(-float(i * i) / 11.0); c += max(texture2D(uMap, vUv + uStep * float(i)).rgb - uCut, 0.0) * w; t += w; }
       gl_FragColor = vec4(c / t, 1.0); }`);
-  const final = pass({ uMap: null, uBloom: null, uSun: new THREE.Vector3(), uSize: new THREE.Vector2() }, `uniform sampler2D uMap, uBloom; uniform vec3 uSun; uniform vec2 uSize;
+  const final = pass({ uMap: null, uBloom: null, uSun: new THREE.Vector3(), uSize: new THREE.Vector2(), uTime: 0 }, `uniform sampler2D uMap, uBloom; uniform vec3 uSun; uniform vec2 uSize; uniform float uTime;
     float ring(vec2 p, vec2 c, float r) { return smoothstep(r, r * 0.86, length(p - c)) * (0.35 + 0.65 * smoothstep(r * 0.5, r, length(p - c))); }
     void main() {
-      vec3 c = texture2D(uMap, vUv).rgb + texture2D(uBloom, vUv).rgb * 1.1;
+      vec3 c = texture2D(uMap, vUv).rgb + texture2D(uBloom, vUv).rgb * 0.95;
       // Lens flare: only when the sun itself is in shot and not behind a palm or a hill.
       vec2 a = vec2(uSize.x / uSize.y, 1.0), s = uSun.xy * a, p = vUv * a, mid = a * 0.5;
       if (uSun.z > 0.0 && uSun.x > 0.0 && uSun.x < 1.0 && uSun.y > 0.0 && uSun.y < 1.0) {
@@ -45,10 +45,18 @@ export function createPicture(renderer) {
           + vec3(0.2, 0.35, 0.6) * ring(p, s + to * 1.6, 0.025) * 0.35 + vec3(0.35, 0.25, 0.5) * ring(p, s + to * 2.0, 0.1) * 0.13);
       }
       c = c / (1.0 + max(c - 0.7, 0.0) * 0.55); // roll off the highlights instead of clipping them
-      c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.14) * vec3(1.04, 1.0, 0.95);
+      c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.84);
       gl_FragColor = vec4(max(c, 0.0), 1.0);
       #include <colorspace_fragment>
-      gl_FragColor.rgb *= 1.0 - 0.22 * pow(length(vUv - 0.5) * 1.35, 3.0);
+      // The grit: harder contrast, cold green shadows against dirty warm highlights, and moving film grain.
+      vec3 v = clamp(gl_FragColor.rgb, 0.0, 1.0);
+      v = mix(v, v * v * (3.0 - 2.0 * v), 0.4);
+      float lum = dot(v, vec3(0.3, 0.59, 0.11));
+      v *= mix(vec3(0.90, 1.02, 0.98), vec3(1.07, 1.0, 0.87), smoothstep(0.1, 0.75, lum));
+      vec2 gp = floor(gl_FragCoord.xy) + floor(fract(uTime * 7.3) * 24.0) * vec2(37.0, 17.0);
+      float grain = fract(sin(dot(mod(gp, 512.0), vec2(12.99, 78.23))) * 43758.5) - 0.5;
+      gl_FragColor.rgb = v + grain * 0.075 * (1.0 - lum * 0.6);
+      gl_FragColor.rgb *= 1.0 - 0.34 * pow(length(vUv - 0.5) * 1.35, 3.0);
       ivec2 g = ivec2(gl_FragCoord.xy) & 3; // a 4x4 dither, like a 16-bit frame buffer
       int m = (g.x ^ g.y) * 4 + g.x * 2 + (g.y & 1);
       gl_FragColor.rgb += (float(m & 15) / 15.0 - 0.5) / 64.0;
@@ -79,6 +87,7 @@ export function createPicture(renderer) {
       blur.uniforms.uMap.value = bloomA.texture; blur.uniforms.uCut.value = 0; blur.uniforms.uStep.value.set(0, 1 / bloomA.height);
       run(blur, bloomB);
       final.uniforms.uMap.value = now.texture; final.uniforms.uBloom.value = bloomB.texture; final.uniforms.uSun.value.set(sun.x, sun.y, sun.on);
+      final.uniforms.uTime.value = (final.uniforms.uTime.value + dt) % 60;
       run(final, null);
       [now, last] = [last, now];
     },

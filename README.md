@@ -2,9 +2,9 @@
 
 An arcade speedboat time trial in three.js: two laps of a Caribbean cay with boost cans, big jumps and two hidden shortcuts. Design calls are in `PLAN.md`.
 
-**Status (2026-12-31):** first version live at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests; the feel hasn't been checked by hand or on a real phone yet.
+**Status (2026-12-31):** live, with four boats to pick from, at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests; the feel hasn't been checked by hand or on a real phone yet.
 
-**Next step:** Craig plays it and says how the handling, the speed and the tilt feel. Then tune.
+**Next step:** Craig tries all four boats and says how the handling, the speed and the tilt feel. Then tune.
 
 ## Run it
 
@@ -15,7 +15,7 @@ Google sign-in can't return to these addresses (they aren't on the Supabase redi
 
 ## Replay hooks
 
-Best time, medals, a ghost of your best run, split times against it, shortcuts to find, and a leaderboard (`three-boat-race`; times are stored as 600,000 minus milliseconds, because the boards keep the highest score).
+Four boats with different stats, best time, medals, a ghost of your best run, split times against it, shortcuts to find, and a leaderboard (`three-boat-race`; times are stored as 600,000 minus milliseconds, because the boards keep the highest score).
 
 ## Files
 

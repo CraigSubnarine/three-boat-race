@@ -13,7 +13,7 @@ const check = (name, ok, detail = '') => {
 
 const course = buildCourse();
 function drive(opts) {
-  const b = newRun(course), seen = { jump: 0, can: 0, cut: new Set(), bump: 0, reset: 0, aground: 0, lap: 0 };
+  const b = newRun(course, opts.boat), seen = { jump: 0, can: 0, cut: new Set(), bump: 0, reset: 0, aground: 0, lap: 0 };
   while (!b.done && b.t < 300) {
     stepRun(course, b, botInput(course, b, opts), 1 / 60);
     for (const e of b.events) e.type === 'cut' ? seen.cut.add(e.id) : seen[e.type] !== undefined && seen[e.type]++;
@@ -35,6 +35,14 @@ check('the cave saves time', cave.b.t < plain.b.t - 1, `${(plain.b.t - cave.b.t)
 check('the bar saves time with boost', bar.b.t < plain.b.t - 1, `${(plain.b.t - bar.b.t).toFixed(1)} s`);
 check('boost clears the sand bar', bar.seen.aground === 0);
 check('without boost the bar runs you aground', barSlow.seen.aground > 0);
+// Every boat must finish cleanly, clear the bar, and be worth picking.
+const times = Object.keys(BOATS).map(boat => {
+  const p = drive({ boat }), s = drive({ boat, cuts: ['cave', 'bar'] });
+  console.log(boat.padEnd(12), report(p), '|', report(s));
+  check(`${boat}: finishes both routes, clears the bar`, p.b.done && s.b.done && p.seen.reset + s.seen.reset === 0 && s.seen.cut.size === 2 && s.seen.aground === 0);
+  return s.b.t;
+});
+check('the boats are within 4 s of each other', Math.max(...times) - Math.min(...times) < 4, times.map(t => t.toFixed(1)).join(' '));
 // Clumsy drivers: full-lock weaving at full boost must stay on the water and keep moving.
 for (const swing of [0.4, 0.9, 2]) {
   const b = newRun(course);
