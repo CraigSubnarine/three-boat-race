@@ -24,7 +24,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 handler = functools.partial(Handler, directory=os.path.abspath(ROOT))
 if not PHONE:
-    print("Reef Rocket: http://localhost:8791/", flush=True)
+    print("The Grate Race: http://localhost:8791/", flush=True)
     http.server.ThreadingHTTPServer(("127.0.0.1", 8791), handler).serve_forever()
 
 openssl = shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
@@ -39,5 +39,5 @@ with tempfile.TemporaryDirectory() as d:
     ctx.load_cert_chain(cert, key)
 server = http.server.ThreadingHTTPServer(("0.0.0.0", 8792), handler)
 server.socket = ctx.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
-print(f"Reef Rocket on your phone: https://{ip}:8792/", flush=True)
+print(f"The Grate Race on your phone: https://{ip}:8792/", flush=True)
 server.serve_forever()

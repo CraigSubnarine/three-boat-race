@@ -1,4 +1,4 @@
-# Reef Rocket
+# The Grate Race
 
 An arcade speedboat time trial in three.js: two laps of a Caribbean cay with boost cans, big jumps and two hidden shortcuts. Design calls are in `PLAN.md`.
 

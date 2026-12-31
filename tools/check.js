@@ -40,8 +40,17 @@ const times = Object.keys(BOATS).map(boat => {
   const p = drive({ boat }), s = drive({ boat, cuts: ['cave', 'bar'] });
   console.log(boat.padEnd(12), report(p), '|', report(s));
   check(`${boat}: finishes both routes, clears the bar`, p.b.done && s.b.done && p.seen.reset + s.seen.reset === 0 && s.seen.cut.size === 2 && s.seen.aground === 0);
+  check(`${boat}: without boost the bar runs it aground`, drive({ boat, cuts: ['bar'], boost: false }).seen.aground > 0);
   return s.b.t;
 });
+const tops = Object.values(BOATS).map(b => b.speed).sort((a, b) => a - b);
+check('the fastest boat is well clear of the slowest', tops.at(-1) - tops[0] >= 12, tops.join(' '));
+{
+  const b = newRun(course), c = newRun(course);
+  for (const r of [b, c]) Object.assign(r, { air: true, y: 50, fuel: 0.2 });
+  for (let i = 0; i < 60; i++) { stepRun(course, b, { steer: 0 }, 1 / 60); stepRun(course, c, { steer: 0, boost: true }, 1 / 60); }
+  check('a jump tops up the boost, unless you are using it', b.fuel > 0.3 && c.fuel < 0.01, `${b.fuel.toFixed(2)} and ${c.fuel.toFixed(2)}`);
+}
 check('the boats are within 4 s of each other', Math.max(...times) - Math.min(...times) < 4, times.map(t => t.toFixed(1)).join(' '));
 // Clumsy drivers: full-lock weaving at full boost must stay on the water and keep moving.
 for (const swing of [0.4, 0.9, 2]) {

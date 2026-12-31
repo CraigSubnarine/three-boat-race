@@ -3,7 +3,7 @@ import { createView } from './view.js';
 
 const $ = id => document.getElementById(id);
 const course = buildCourse();
-const MEDALS = [['Gold', 73], ['Silver', 82], ['Bronze', 95]]; // seconds; the test bot does 1:24 on the plain route and 1:09 with both shortcuts
+const MEDALS = [['Gold', 54], ['Silver', 61], ['Bronze', 70]]; // seconds; the test bot does about 1:00 on the plain route and 0:51 with both shortcuts
 const SPLITS = 4; // per lap
 const QUARTER = course.length / SPLITS;
 
@@ -358,6 +358,7 @@ function drawHud() {
   $('speed').textContent = Math.round(speedOf(run) * 3.6);
   $('boostBtn').style.setProperty('--fuel', run.fuel);
   $('boostBtn').classList.toggle('ready', run.fuel > 0.05);
+  $('boostBtn').classList.toggle('filling', run.air && !run.boosting && run.fuel < 1);
   $('wrong').hidden = !run.wrong;
 }
 function frame(dt) {

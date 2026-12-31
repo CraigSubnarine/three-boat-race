@@ -1,19 +1,21 @@
 // The boat: handling, jumps, boost, shortcuts, laps. No three.js, so tools/check.js runs it in Node.
 // Heading h: forward is (sin h, cos h). Steering right (+1) lowers h.
 const BOAT = {
-  speed: 45, boostSpeed: 70, accel: 22, boostAccel: 62, brakeDrag: 1.1,
-  turn: 1.75, brakeTurn: 2.6, turnResponse: 10, // rad/s, and how fast the helm answers
-  grip: 3.4, // how fast sideways sliding dies (lower = driftier)
-  gravity: 25, launch: 0.2, // ramp: upward speed = forward speed x launch
+  speed: 66, boostSpeed: 87, accel: 30, boostAccel: 75, brakeDrag: 1.1,
+  turn: 2.3, brakeTurn: 3.2, turnResponse: 10, // rad/s, and how fast the helm answers
+  grip: 4.9, // how fast sideways sliding dies (lower = driftier)
+  gravity: 25, launch: 0.14, // ramp: upward speed = forward speed x launch
+  scrub: 0.1, // speed lost to a hard turn
+  airFill: 0.2, // tank a second while airborne and not boosting
   burn: 0.3, smallCan: 0.25, bigCan: 0.6, hull: 1.6,
   bump: 1, // how much of its speed a hit on the shore costs
 };
 // The fleet: each boat is BOAT with its own numbers. The bars on the boat screen are worked out from these.
 const BOATS = {
   seven: { ...BOAT, name: 'Lucky Seven', line: 'The all-rounder. Good at everything, spooked by nothing.' },
-  hummingbird: { ...BOAT, name: 'Hummingbird', line: 'Light and twitchy. Turns on a coin, flies off ramps, hates walls.', speed: 45, boostSpeed: 67, accel: 34, turn: 2.05, brakeTurn: 3, grip: 4.4, launch: 0.215, bump: 1.6 },
-  marlin: { ...BOAT, name: 'Black Marlin', line: 'A dragster with a spear for a nose. Fastest of all, if you can turn it.', speed: 46, boostSpeed: 72, accel: 16, turn: 1.6, brakeTurn: 2.4, grip: 3.1, launch: 0.185, bump: 1.2 },
-  grouper: { ...BOAT, name: 'Iron Grouper', line: 'Half boat, half bomber. Slow to wake, sips boost, shrugs off the shore.', speed: 43, boostSpeed: 69, accel: 18, turn: 1.65, brakeTurn: 2.5, burn: 0.24, launch: 0.185, bump: 0.3 },
+  hummingbird: { ...BOAT, name: 'Hummingbird', line: 'Light and twitchy. Turns on a coin, flies off ramps, hates walls.', speed: 60, boostSpeed: 82, accel: 48, boostAccel: 85, turn: 2.8, brakeTurn: 3.8, grip: 6.2, launch: 0.16, bump: 1.6, scrub: 0, burn: 0.27 },
+  marlin: { ...BOAT, name: 'Black Marlin', line: 'A dragster with a spear for a nose. Fastest by far, but corners and thirst cost it.', speed: 74, boostSpeed: 97, accel: 19, boostAccel: 62, turn: 2.1, brakeTurn: 2.9, grip: 4.5, launch: 0.115, bump: 1.2, scrub: 0.9, burn: 0.4 },
+  grouper: { ...BOAT, name: 'Iron Grouper', line: 'Half boat, half bomber. Slow to wake, sips boost, shrugs off the shore.', speed: 62, boostSpeed: 84, accel: 23, boostAccel: 70, turn: 2.15, brakeTurn: 3.05, grip: 4.7, launch: 0.135, bump: 0.3, scrub: 0.2, burn: 0.23 },
 };
 
 function newRun(course, boat = 'seven') {
@@ -50,11 +52,13 @@ function stepRun(course, b, input, dt) {
     const top = boosting ? S.boostSpeed : S.speed;
     if (input.brake) fwd -= fwd * S.brakeDrag * dt;
     else if (fwd < top) fwd = Math.min(top, fwd + (boosting ? S.boostAccel : S.accel) * dt);
+    fwd -= fwd * S.scrub * steer * steer * dt; // hard turns cost speed
     if (fwd > top) fwd -= (fwd - top) * Math.min(1, 1.2 * dt); // boost speed bleeds off, not snaps
     side *= Math.exp(-S.grip * dt);
     b.vx = fx * fwd - fz * side;
     b.vz = fz * fwd + fx * side;
-  } else if (boosting && fwd < S.boostSpeed) { // boost still pushes in the air
+  } else if (!boosting) b.fuel = Math.min(1, b.fuel + S.airFill * dt); // jumps slowly fill the tank
+  else if (fwd < S.boostSpeed) { // boost still pushes in the air
     b.vx += fx * S.boostAccel * 0.4 * dt;
     b.vz += fz * S.boostAccel * 0.4 * dt;
   }

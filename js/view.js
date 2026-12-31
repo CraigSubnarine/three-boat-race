@@ -689,7 +689,7 @@ export function createView(canvas, course) {
       shake *= Math.exp(-6 * dt);
       camera.position.set(eye.x, eye.y + jitter(shake + rush * 0.05) * (dt ? 1.6 : 0), eye.z);
       camera.lookAt(run.x + fx * 9, 1.4 + run.y * 0.75, run.z + fz * 9);
-      const fov = (tall ? 78 : 62) + rush * 17 + Math.max(0, speed - 25) * 0.2;
+      const fov = (tall ? 78 : 62) + rush * 21 + Math.max(0, speed - 25) * 0.2;
       camera.fov += (fov - camera.fov) * Math.min(1, 8 * dt);
       if (showroom) { boat.position.x -= fx * 1.6; boat.position.z -= fz * 1.6; } // spin about the middle, not the cockpit
       if (showroom) { // the boat turns on the spot, clear of the panel: above it on a tall screen, left of it on a wide one
@@ -704,7 +704,7 @@ export function createView(canvas, course) {
       camera.updateMatrixWorld();
       const facing = camera.getWorldDirection(look).dot(SUN);
       sunSpot.copy(SUN).multiplyScalar(1000).add(camera.position).project(camera);
-      picture.draw(scene, camera, dt, { x: sunSpot.x * 0.5 + 0.5, y: sunSpot.y * 0.5 + 0.5, on: facing > 0 ? 1 : 0 }, rush + Math.min(0.14, speed * 0.003));
+      picture.draw(scene, camera, dt, { x: sunSpot.x * 0.5 + 0.5, y: sunSpot.y * 0.5 + 0.5, on: facing > 0 ? 1 : 0 }, rush * 1.15);
     },
   };
 }

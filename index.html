@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#14191d">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Reef Rocket</title>
+<title>The Grate Race</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Racing+Sans+One&family=Saira+Condensed:wght@600;800&display=swap" rel="stylesheet">
@@ -27,7 +27,7 @@
   .screen > * { flex-shrink: 0; }
   h1, h2 { font-family: "Racing Sans One", "Saira Condensed", sans-serif; font-weight: 400; margin: 0; line-height: 1; letter-spacing: .01em; }
   h1 { font-size: 4.1rem; line-height: .84; padding: 6px 40px 8px 0; text-align: left; color: var(--text); transform: skewX(-6deg); text-shadow: 3px 3px 0 var(--hot), 6px 6px 0 #0b0d0f; }
-  h1 span { color: var(--amber); }
+  h1 small { font-size: .5em; } h1 span { color: var(--amber); }
   h2 { font-size: 2.2rem; margin-bottom: 2px; color: var(--amber); text-shadow: 2px 2px 0 #0b0d0f; }
   p { margin: 0; color: var(--muted); }
   .big { font-size: 1.4rem; font-weight: 800; color: var(--text); }
@@ -86,6 +86,7 @@
   #boostBtn { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 106px; height: 106px; border: 4px solid var(--amber); font: 400 1.35rem "Racing Sans One", sans-serif; box-shadow: 0 0 0 4px #14181c, 0 6px 14px rgb(0 0 0 / .5);
     background: linear-gradient(to top, var(--hot2) calc(var(--fuel, 0) * 100% - 3px), var(--amber) 0 calc(var(--fuel, 0) * 100%), rgb(14 17 20 / .8) 0); opacity: .75; }
   #boostBtn .i { width: 34px; height: 34px; }
+  #boostBtn.filling { border-color: #fff; box-shadow: 0 0 0 7px rgb(240 172 50 / .75), 0 0 26px var(--amber); } /* a jump is topping up the tank */
   #boostBtn.ready { opacity: 1; } #boostBtn.down { transform: scale(.93); box-shadow: 0 0 0 9px rgb(122 223 255 / .6); }
   #brakeBtn { right: calc(max(18px, env(safe-area-inset-right)) + 120px); bottom: max(22px, env(safe-area-inset-bottom)); width: 70px; height: 70px; border: 3px solid var(--edge); font-size: .92rem; background: rgb(14 17 20 / .8); box-shadow: 0 0 0 3px #14181c; }
   #brakeBtn.down { transform: scale(.93); background: var(--hot); }
@@ -129,7 +130,7 @@
 <div id="ui" hidden>
   <section class="screen" id="main" hidden>
     <button class="flag" data-arcade-suggest aria-label="Send a suggestion"></button>
-    <h1>REEF<br> <span>ROCKET</span></h1>
+    <h1><small>THE</small><br> GRATE<br> <span>RACE</span></h1>
     <p class="tag">Two laps of Cutlass Cay. Beat the clock.</p>
     <p class="big" id="mainBest"></p>
     <p id="secrets"></p>
@@ -159,7 +160,7 @@
     <label class="row">Music <input type="checkbox" id="set-music"></label>
     <label class="row">Vibration <input type="checkbox" id="set-vibrate"></label>
     <label class="row">Race your best run's ghost <input type="checkbox" id="set-ghost"></label>
-    <p class="hint"><b>Phone:</b> the boat drives itself forward. Slide a thumb left or right anywhere to steer. Hold BOOST to burn fuel, BRAKE for tight turns.</p>
+    <p class="hint"><b>Phone:</b> the boat drives itself forward. Slide a thumb left or right anywhere to steer. Hold BOOST to burn fuel, BRAKE for tight turns. Jumps slowly refill your boost while you're in the air and not using it.</p>
     <p class="hint"><b>Computer:</b> arrow keys or A and D steer, Space boosts, Down or S brakes, Esc pauses.</p>
     <button class="primary" data-action="settingsBack"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button>
   </section>
