@@ -1,0 +1,58 @@
+// Rules check in Node (no browser): a bot drives the course with and without the shortcuts.
+// node tools/check.js
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+for (const f of ['course.js', 'sim.js', 'bot.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), { filename: f });
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? `  (${detail})` : ''}`);
+  if (!ok) failed++;
+};
+
+const course = buildCourse();
+function drive(opts) {
+  const b = newRun(course), seen = { jump: 0, can: 0, cut: new Set(), bump: 0, reset: 0, aground: 0, lap: 0 };
+  while (!b.done && b.t < 300) {
+    stepRun(course, b, botInput(course, b, opts), 1 / 60);
+    for (const e of b.events) e.type === 'cut' ? seen.cut.add(e.id) : seen[e.type] !== undefined && seen[e.type]++;
+  }
+  return { b, seen };
+}
+const report = r => `${formatTime(r.b.t)}, jumps ${r.seen.jump}, cans ${r.seen.can}, bumps ${r.seen.bump}, resets ${r.seen.reset}, aground ${r.seen.aground}, cuts ${[...r.seen.cut]}`;
+
+const plain = drive({}), slow = drive({ boost: false }), cave = drive({ cuts: ['cave'] }), bar = drive({ cuts: ['bar'] }), both = drive({ cuts: ['cave', 'bar'] });
+const barSlow = drive({ cuts: ['bar'], boost: false });
+for (const [name, r] of Object.entries({ plain, slow, cave, bar, both, barSlow })) console.log(name.padEnd(8), report(r));
+
+check('lap length is about 2 km', course.length > 1600 && course.length < 2600, `${course.length.toFixed(0)} m`);
+for (const [name, r] of Object.entries({ plain, slow, cave, bar, both })) check(`${name}: finishes both laps with no resets`, r.b.done && r.seen.reset === 0 && r.seen.lap === 1);
+check('the main course needs no shortcut', plain.seen.cut.size === 0);
+check('ramps launch the boat', plain.seen.jump >= 6);
+check('boost is faster', plain.b.t < slow.b.t - 4);
+check('the cave saves time', cave.b.t < plain.b.t - 1, `${(plain.b.t - cave.b.t).toFixed(1)} s`);
+check('the bar saves time with boost', bar.b.t < plain.b.t - 1, `${(plain.b.t - bar.b.t).toFixed(1)} s`);
+check('boost clears the sand bar', bar.seen.aground === 0);
+check('without boost the bar runs you aground', barSlow.seen.aground > 0);
+// Clumsy drivers: full-lock weaving at full boost must stay on the water and keep moving.
+for (const swing of [0.4, 0.9, 2]) {
+  const b = newRun(course);
+  let worst = 0, resets = 0, crawl = 0;
+  for (let i = 0; i < 60 * 90 && !b.done; i++) {
+    const bot = botInput(course, b, {});
+    b.fuel = 1;
+    stepRun(course, b, { steer: Math.max(-1, Math.min(1, bot.steer * 0.5 + Math.sign(Math.sin(b.t / swing)))), boost: true }, 1 / 60);
+    if (!b.air) worst = Math.max(worst, shoreDistance(course, b.x, b.z));
+    if (speedOf(b) < 8 && b.t > 3) crawl += 1 / 60;
+    resets += b.events.filter(e => e.type === 'reset').length;
+  }
+  check(`weaving driver (${swing} s) stays on the water`, worst < 1 && Number.isFinite(b.x), `${worst.toFixed(1)} m ashore, ${resets} resets, ${crawl.toFixed(1)} s crawling, ${(b.dist / course.length).toFixed(1)} laps in ${b.t.toFixed(0)} s`);
+}
+{
+  const b = newRun(course);
+  for (let i = 0; i < 60 * 60; i++) stepRun(course, b, { steer: 0 }, 1 / 60);
+  check('hands off still slides round the shore', b.dist > 200, `${b.dist.toFixed(0)} m in a minute`);
+}
+check('times survive the leaderboard score', Math.abs(toTime(toScore(83.456)) - 83.456) < 0.001);
+process.exit(failed ? 1 : 0);
