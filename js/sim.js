@@ -18,11 +18,27 @@ const BOATS = {
   grouper: { ...BOAT, name: 'Iron Grouper', line: 'Half boat, half bomber. Slow to wake, sips boost, shrugs off the shore.', speed: 62, boostSpeed: 84, accel: 23, boostAccel: 70, turn: 2.15, brakeTurn: 3.05, grip: 4.7, launch: 0.135, bump: 0.3, scrub: 0.2, burn: 0.23 },
 };
 
-function newRun(course, boat = 'seven') {
-  const p = course.main[0];
+// slot, of: a place on the start line, side by side.
+const PIPE = { speed: 100, accel: 130, launch: 12 };
+
+// Two boats touching: a shove apart. `fixed` is a boat someone else's browser moves, so only `a` gives way.
+function shove(a, b, fixed = false) {
+  const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 1, gap = 3.2 - d;
+  if (gap <= 0 || Math.abs(a.y - b.y) > 2) return 0;
+  const nx = dx / d, nz = dz / d, into = Math.max(0, (b.vx - a.vx) * nx + (b.vz - a.vz) * nz), k = fixed ? 1 : 0.5;
+  a.x += nx * gap * k; a.z += nz * gap * k;
+  a.vx += nx * into * k * 1.2; a.vz += nz * into * k * 1.2;
+  if (!fixed) { b.x -= nx * gap * k; b.z -= nz * gap * k; b.vx -= nx * into * k * 1.2; b.vz -= nz * into * k * 1.2; }
+  return into;
+}
+// Who is where: finished boats by time, the rest by how far they have gone.
+const standings = runs => [...runs].sort((a, b) => b.done - a.done || (a.done ? a.time - b.time : b.dist - a.dist));
+
+function newRun(course, boat = 'seven', slot = 0, of = 1) {
+  const p = course.main[0], off = (slot - (of - 1) / 2) * 6.2;
   return {
-    boat, x: p.x, z: p.z, y: 0, vy: 0, h: Math.atan2(p.tx, p.tz), vx: 0, vz: 0, yaw: 0, air: false, fuel: 0.3, boosting: false,
-    t: 0, dist: 0, s: 0, lap: 1, done: false, taken: new Set(), onRamp: null, stuck: 0, aground: false, cut: null, events: [],
+    boat, pace: 1, x: p.x - p.tz * off, z: p.z + p.tx * off, y: levelAtS(course, 0), vy: 0, h: Math.atan2(p.tx, p.tz), vx: 0, vz: 0, yaw: 0, air: false, fuel: 0.3, boosting: false,
+    t: 0, dist: 0, s: 0, lap: 1, done: false, time: 0, pipe: false, taken: new Set(), onRamp: null, stuck: 0, aground: false, cut: null, events: [],
   };
 }
 
@@ -31,9 +47,8 @@ const speedOf = b => Math.hypot(b.vx, b.vz);
 // One step. input: { steer: -1..1, boost: bool, brake: bool }. Things worth a sound or a splash land in b.events.
 function stepRun(course, b, input, dt) {
   b.events.length = 0;
-  if (b.done) return;
   const S = BOATS[b.boat];
-  b.t += dt;
+  b.t += dt; // it keeps going after the finish; b.time is the result
   const fx = Math.sin(b.h), fz = Math.cos(b.h);
   let fwd = b.vx * fx + b.vz * fz, side = b.vx * -fz + b.vz * fx; // along the boat, and to its right
 
@@ -49,9 +64,9 @@ function stepRun(course, b, input, dt) {
   b.h += b.yaw * dt;
 
   if (!b.air) {
-    const top = boosting ? S.boostSpeed : S.speed;
+    const top = (b.pipe ? PIPE.speed : boosting ? S.boostSpeed : S.speed) * b.pace;
     if (input.brake) fwd -= fwd * S.brakeDrag * dt;
-    else if (fwd < top) fwd = Math.min(top, fwd + (boosting ? S.boostAccel : S.accel) * dt);
+    else if (fwd < top) fwd = Math.min(top, fwd + (b.pipe ? PIPE.accel : boosting ? S.boostAccel : S.accel) * dt);
     fwd -= fwd * S.scrub * steer * steer * dt; // hard turns cost speed
     if (fwd > top) fwd -= (fwd - top) * Math.min(1, 1.2 * dt); // boost speed bleeds off, not snaps
     side *= Math.exp(-S.grip * dt);
@@ -65,14 +80,9 @@ function stepRun(course, b, input, dt) {
   b.x += b.vx * dt;
   b.z += b.vz * dt;
 
-  // Which corridor are we in? The loop first, else the shortcut we're deepest inside.
-  const m = nearest(course.main, b.x, b.z);
-  let inside = m.d - m.p.w + S.hull, here = { p: m.p, d: m.d, cut: null };
-  for (const c of course.cuts) {
-    const n = nearest(c.path, b.x, b.z), over = n.d - n.p.w + S.hull;
-    if (over < inside && inside > 0) { inside = over; here = { p: n.p, d: n.d, cut: c }; }
-  }
-  if (inside > 0 && b.y < 4) { // shore: slide along it, lose speed by how square the hit was
+  const here = locate(course, b.x, b.z, S.hull), inside = here.inside;
+  const water = waveHeight(b.x, b.z, b.t) + levelAt(course, b.x, b.z, here);
+  if (inside > 0 && b.y - water < 4) { // shore: slide along it, lose speed by how square the hit was
     const nx = (b.x - here.p.x) / (here.d || 1), nz = (b.z - here.p.z) / (here.d || 1);
     b.x -= nx * inside;
     b.z -= nz * inside;
@@ -91,16 +101,29 @@ function stepRun(course, b, input, dt) {
     }
   }
 
+  // Rocks, wrecks, ice and very large feet.
+  for (const o of course.blocks) {
+    const [ox, oz] = blockAt(o, b.t), dx = b.x - ox, dz = b.z - oz, d = Math.hypot(dx, dz) || 1, near = o.r + S.hull;
+    if (d >= near || b.y - water > 5) continue;
+    const nx = dx / d, nz = dz / d, into = -(b.vx * nx + b.vz * nz);
+    b.x += nx * (near - d);
+    b.z += nz * (near - d);
+    if (into <= 0) continue;
+    const keep = 1 - Math.min(0.4, into / 90) * S.bump;
+    b.vx = (b.vx + nx * into * 1.3) * keep;
+    b.vz = (b.vz + nz * into * 1.3) * keep;
+    if (into > 6) b.events.push({ type: 'bump', hard: into });
+  }
+
   // Ramps and the sand bar.
   let ramp = null;
   for (const r of course.ramps) {
     const along = (b.x - r.x) * r.tx + (b.z - r.z) * r.tz, across = Math.abs((b.x - r.x) * -r.tz + (b.z - r.z) * r.tx);
     if (along > -9 && along < 0 && across < r.w * 0.75 && !b.air) ramp = { r, along };
   }
-  const water = waveHeight(b.x, b.z, b.t);
   const bar = course.ramps.find(r => r.on === 'bar');
-  const pastBar = (b.x - bar.x) * bar.tx + (b.z - bar.z) * bar.tz;
-  const overBar = here.cut?.id === 'bar' && pastBar > course.def.sandbar.from && pastBar < course.def.sandbar.to;
+  const pastBar = bar && (b.x - bar.x) * bar.tx + (b.z - bar.z) * bar.tz;
+  const overBar = bar && here.cut?.id === 'bar' && pastBar > course.def.sandbar.from && pastBar < course.def.sandbar.to;
 
   if (ramp) {
     b.y = water + (ramp.along + 9) / 9 * 2.2;
@@ -114,6 +137,19 @@ function stepRun(course, b, input, dt) {
     }
     b.onRamp = null;
   }
+  // The pipe: grabs the boat at the bottom and fires it out of the top.
+  const lap = lapS(course, here), inPipe = !!course.pipe && !here.cut && lap > course.pipe.from && lap < course.pipe.to;
+  if (inPipe && !b.pipe) b.events.push({ type: 'pipe' });
+  if (b.pipe && !inPipe && lap >= course.pipe.to && !b.air) {
+    b.air = true;
+    b.vy = PIPE.launch;
+    b.events.push({ type: 'jump' });
+  } else if (!b.air && !ramp && b.y - water > 1.5) { // the water fell away: a waterfall
+    b.air = true;
+    b.vy = 0;
+    b.events.push({ type: 'drop' });
+  }
+  b.pipe = inPipe;
   if (b.air) {
     b.vy -= S.gravity * dt;
     b.y += b.vy * dt;
@@ -136,19 +172,15 @@ function stepRun(course, b, input, dt) {
   // Boost cans (each comes back next lap).
   course.cans.forEach((c, i) => {
     const key = `${b.lap}:${i}`;
-    if (b.taken.has(key) || Math.hypot(c.x - b.x, c.z - b.z) > 4.5 || Math.abs((c.y || 0) - b.y) > 4) return;
+    if (b.taken.has(key) || Math.hypot(c.x - b.x, c.z - b.z) > 4.5 || Math.abs((c.y || 0) + c.level - b.y) > 4) return;
     b.taken.add(key);
     b.fuel = Math.min(1, b.fuel + (c.big ? S.bigCan : S.smallCan));
     b.events.push({ type: 'can', big: !!c.big, index: i });
   });
 
-  // Progress round the loop. A shortcut's distance stretches over the stretch of loop it skips.
-  let s = here.p.s;
-  if (here.cut) {
-    const c = here.cut;
-    s = (c.from + (c.to - c.from) * here.p.s / c.path.length_) % course.length;
-    if (b.cut !== c.id) b.events.push({ type: 'cut', id: c.id, name: c.name });
-  }
+  // Progress round the loop.
+  const s = lap;
+  if (here.cut && b.cut !== here.cut.id) b.events.push({ type: 'cut', id: here.cut.id, name: here.cut.name, secret: !!here.cut.secret });
   b.cut = here.cut?.id ?? null;
   let d = s - b.s;
   if (d > course.length / 2) d -= course.length;
@@ -156,19 +188,19 @@ function stepRun(course, b, input, dt) {
   b.s = s;
   b.dist += d;
   b.wrong = speedOf(b) > 8 && b.vx * here.p.tx + b.vz * here.p.tz < -0.4 * speedOf(b);
-  if (b.dist >= course.length * b.lap) {
-    if (b.lap >= course.def.laps) { b.done = true; b.events.push({ type: 'finish' }); }
+  if (!b.done && b.dist >= course.length * b.lap) {
+    if (b.lap >= course.def.laps) { b.done = true; b.time = b.t; b.events.push({ type: 'finish' }); }
     else { b.lap++; b.events.push({ type: 'lap', lap: b.lap }); }
   }
 
   // Wedged somewhere: put the boat back on the water, pointing the right way.
-  b.stuck = speedOf(b) < 5 && b.t > 3 ? b.stuck + dt : 0;
+  b.stuck = speedOf(b) < 5 && !b.done && b.t > 3 ? b.stuck + dt : 0;
   if (b.stuck > 2.5) resetBoat(course, b);
 }
 
 function resetBoat(course, b) {
   const p = course.main.reduce((a, q) => Math.abs(q.s - b.s) < Math.abs(a.s - b.s) ? q : a);
-  Object.assign(b, { x: p.x, z: p.z, h: Math.atan2(p.tx, p.tz), vx: p.tx * 10, vz: p.tz * 10, yaw: 0, air: false, vy: 0, onRamp: null, stuck: 0 });
+  Object.assign(b, { x: p.x, z: p.z, h: Math.atan2(p.tx, p.tz), vx: p.tx * 10, vz: p.tz * 10, yaw: 0, air: false, vy: 0, y: levelAtS(course, p.s), onRamp: null, stuck: 0 });
   b.events.push({ type: 'reset' });
 }
 

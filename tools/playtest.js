@@ -1,6 +1,6 @@
 // Headless playtest: plays the real page at phone and desktop size, saves screenshots to playtest-output/, exits 1 on
 // any failure or page error. Needs playwright-core and its Chromium (see "Testing" in CLAUDE.md), and
-// python tools/serve.py running. node tools/playtest.js [phone|sideways|desktop]  (no name: all three at once)
+// python tools/serve.py running. node tools/playtest.js [phone|sideways|desktop|room]  (no name: all at once)
 const fs = require('fs');
 const path = require('path');
 const { chromium } = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })();
@@ -8,16 +8,82 @@ const out = path.join(__dirname, '../playtest-output');
 fs.mkdirSync(out, { recursive: true });
 const URL = 'http://localhost:8791/';
 if (!process.argv[2]) { // one process per screen size, side by side
-  const runs = ['phone', 'sideways', 'desktop'].map(s => new Promise(done => require('child_process').spawn(process.execPath, [__filename, s], { stdio: 'inherit' }).on('exit', done)));
+  const runs = ['phone', 'sideways', 'desktop', 'room'].map(s => new Promise(done => require('child_process').spawn(process.execPath, [__filename, s], { stdio: 'inherit' }).on('exit', done)));
   Promise.all(runs).then(codes => { console.log(codes.some(Boolean) ? 'FAILED' : 'All good'); process.exit(codes.some(Boolean) ? 1 : 0); });
   return;
 }
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail !== '' ? `  (${detail})` : ''}`); if (!ok) failed++; };
 
+// Three browser tabs in one room, over the stand-in network (?net=local): join, race with computer racers, results, leave.
+async function room(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), errors = [];
+  const open = async (query = '') => {
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+    await page.goto(`${URL}?net=local${query}`);
+    await page.waitForFunction(() => window.game, null, { timeout: 60000 });
+    await page.evaluate(() => { game.app.manual = true; });
+    return page;
+  };
+  const wait = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 15000, polling: 100 }).then(() => true, () => false);
+  const host = await open();
+  await host.click('[data-action=play]');
+  await host.click('[data-action=nextMap]');
+  await host.click('[data-action=mapBack]');
+  await host.click('[data-action=friends]');
+  await host.fill('#roomName', 'Hosty');
+  await host.click('[data-action=createRoom]');
+  check('room: the host gets a code', await wait(host, () => game.app.state === 'lobby'));
+  const code = await host.textContent('#roomCode');
+  const guests = [await open(`&room=${code}`), await open(`&room=${code}`)];
+  for (const [i, g] of guests.entries()) {
+    check(`room: invite link ${i + 1} fills in the code`, await g.inputValue('#codeInput') === code);
+    await g.fill('#roomName', i ? '<b>Bo' : 'Ann');
+    await g.click('[data-action=joinRoom]');
+  }
+  const all = [host, ...guests];
+  for (const p of all) check('room: everyone sees three players and the map', await wait(p, () => document.querySelectorAll('#lobbyList li').length === 3 && document.getElementById('lobbyMap').textContent === 'Splinter Isles' && !document.querySelector('#lobbyList b')));
+  await guests[0].click('[data-action=lobbyBoat]');
+  await guests[0].click('[data-action=nextBoat]');
+  const picked = await guests[0].textContent('#boatName');
+  await guests[0].click('[data-action=boatDone]');
+  check('room: a boat change reaches the host', await wait(host, n => document.getElementById('lobbyList').textContent.includes(n), picked));
+  await host.screenshot({ path: path.join(out, 'room-lobby.png') });
+  await host.click('#lobbyStart');
+  for (const p of all) check('room: the race starts with six boats', await wait(p, () => game.app.state === 'playing' && game.rivals.length === 5));
+  // All pages move together: a slice of the race on each, then a breath for the messages.
+  const go = async (secs, stop) => { for (let t = 0; t < secs; t += 0.25) { for (const p of all) if (!p.isClosed()) await p.evaluate(() => { game.app.bot ??= {}; for (let i = 0; i < 15; i++) game.update(1 / 60); }); await host.waitForTimeout(4); if (stop && await stop()) return true; } return false; };
+  await go(12);
+  for (const p of all) await p.evaluate(() => { game.snap(); for (let i = 0; i < 5; i++) game.frame(1 / 60); });
+  await guests[0].screenshot({ path: path.join(out, 'room-race.png') });
+  const seen = await Promise.all(all.map(p => p.evaluate(() => ({ me: [game.run.x, game.run.z], slot: game.room.slot, others: Object.fromEntries(game.rivals.map(r => [r.key, [r.run.x, r.run.z]])) }))));
+  const gaps = seen.flatMap(a => seen.filter(b => b !== a).map(b => Math.hypot(a.others[b.slot][0] - b.me[0], a.others[b.slot][1] - b.me[1])));
+  check('room: boats are where their drivers are', Math.max(...gaps) < 40, gaps.map(g => g.toFixed(0)).join(' ') + ' m out');
+  await guests[0].click('#pauseBtn');
+  const t = await guests[0].evaluate(() => game.run.t);
+  await go(1);
+  check("room: pausing doesn't stop an online race", await guests[0].evaluate(() => game.run.t) > t + 0.5);
+  await guests[0].click('[data-action=resume]');
+  await guests[1].close({ runBeforeUnload: true });
+  check('room: someone leaving takes their boat away', await wait(host, () => game.rivals.filter(r => !r.gone).length === 4) && await wait(guests[0], () => game.rivals.filter(r => !r.gone).length === 4));
+  check('room: the rest finish', await go(90, async () => (await host.evaluate(() => game.app.state)) === 'over' && (await guests[0].evaluate(() => game.app.state)) === 'over'));
+  await go(12);
+  for (const p of [host, guests[0]]) { await p.evaluate(() => { for (let i = 0; i < 40; i++) game.frame(1 / 60); }); check('room: results for all five left', await p.evaluate(() => document.querySelectorAll('#results li').length === 5 && !/racing/.test(document.getElementById('results').textContent)), (await p.textContent('#results')).slice(0, 120)); }
+  await guests[0].screenshot({ path: path.join(out, 'room-results.png') });
+  await host.click('#toRoom');
+  await guests[0].click('#toRoom');
+  check('room: back in the room together', await wait(host, () => document.querySelectorAll('#lobbyList li').length === 2) && await wait(guests[0], () => document.querySelectorAll('#lobbyList li').length === 2));
+  await host.click('#lobby [data-action=menu]');
+  check('room: the host leaving is explained', await wait(guests[0], () => game.app.state === 'rooms' && document.getElementById('roomErr').textContent.length > 5), await guests[0].textContent('#roomErr'));
+  check('room: no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ args: process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const sizes = { phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, sideways: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, desktop: { viewport: { width: 1280, height: 800 } } };
+  if (process.argv[2] === 'room') await room(browser);
   for (const [name, options] of Object.entries(sizes).filter(([n]) => n === process.argv[2])) {
     const context = await browser.newContext(options), page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -36,6 +102,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await shot('menu');
     check(`${name}: opens on its menu`, await page.isVisible('#main') && await page.isVisible('#main .flag svg'));
     check(`${name}: menu fits without sideways scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    check(`${name}: the title is on one line`, await page.evaluate(() => { const h = document.querySelector('#main h1'), r = document.createRange(); r.selectNodeContents(h); return r.getBoundingClientRect().height < parseFloat(getComputedStyle(h).fontSize) * 1.6 && r.getBoundingClientRect().right < document.querySelector('#main .flag').getBoundingClientRect().left; }));
     await tap('#main .flag');
     check(`${name}: the flag opens the suggestion form`, await page.isVisible('#arcade-suggest'));
     await tap('#arcade-suggest .as-close');
@@ -43,6 +110,18 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await shot('settings');
     await tap('[data-action=settingsBack]');
     await tap('#main [data-action=play]');
+    const maps = new Set();
+    for (let i = 0; i < 5; i++) {
+      maps.add(await page.textContent('#mapName'));
+      await page.evaluate(() => { game.loadMap(); for (let i = 0; i < 30; i++) game.frame(1 / 60); });
+      await shot(`map${i}`);
+      await tap('[data-action=nextMap]');
+    }
+    check(`${name}: five maps to pick from, and round again`, maps.size === 5 && maps.has(await page.textContent('#mapName')));
+    check(`${name}: the map's outline is drawn`, await page.evaluate(() => { const c = document.getElementById('outline'); return c.offsetWidth > 60 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 200); }));
+    check(`${name}: the map screen fits`, await page.evaluate(() => { const e = document.getElementById('maps'); return e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth; }));
+    await page.selectOption('#set-rivals', 'off'); // alone first: the ghost and the splits
+    await tap('[data-action=mapDone]');
     const names = new Set();
     for (let i = 0; i < 4; i++) {
       names.add(await page.textContent('#boatName'));
@@ -52,7 +131,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     }
     check(`${name}: four boats to pick from, and round again`, names.size === 4 && names.has(await page.textContent('#boatName')));
     check(`${name}: the boat screen fits`, await page.evaluate(() => { const e = document.getElementById('boats'); return e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth; }));
-    await tap('#boats [data-action=race]');
+    await tap('#boats [data-action=boatDone]');
     await steps(0.5);
     await shot('countdown');
     check(`${name}: waits for the countdown`, await page.evaluate(() => game.run.t === 0));
@@ -125,12 +204,24 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     check(`${name}: shows the gap to your best`, /^[−+]\d/.test(await page.textContent('#split')), await page.textContent('#split'));
     await until('run.done');
     check(`${name}: a slower run keeps the best`, await page.evaluate(() => game.save.best) === first.best);
+    // With rivals: places on screen, and everyone gets a result.
+    await tap('#over [data-action=play]');
+    await page.selectOption('#set-rivals', 'normal');
+    await tap('[data-action=mapDone]');
+    await tap('[data-action=boatDone]');
+    await steps(12);
+    await shot('rivals');
+    check(`${name}: races five rivals`, /^[1-6](st|nd|rd|th) of 6$/.test(await page.textContent('#place')) && await page.evaluate(() => game.rivals.every(r => r.run.dist > 100)), await page.textContent('#place'));
+    await until('run.done');
+    await page.evaluate(() => { for (let i = 0; i < 60 * 40; i++) game.update(1 / 60); for (let i = 0; i < 40; i++) game.frame(1 / 60); });
+    await shot('results');
+    check(`${name}: everyone gets a result`, await page.evaluate(() => document.querySelectorAll('#results li').length === 6 && !/racing/.test(document.getElementById('results').textContent)), (await page.textContent('#overTitle')) + ' ' + await page.evaluate(() => game.rivals.map(r => r.run.time.toFixed(1)).join(' ')));
     await tap('#over [data-action=board]');
     await page.waitForFunction(() => document.getElementById('boardMsg').textContent !== 'Loading...', null, { timeout: 15000 }).catch(() => {});
     console.log('     leaderboard says:', await page.textContent('#boardMsg'));
     await tap('[data-action=boardBack]');
     await tap('#over [data-action=menu]');
-    check(`${name}: back to the menu with the best time`, /Best \d/.test(await page.textContent('#mainBest')), await page.textContent('#mainBest'));
+    check(`${name}: back to the menu with the best time`, /medals: \d of 5/.test(await page.textContent('#mainBest')), await page.textContent('#mainBest'));
     await page.reload();
     await page.waitForFunction(() => window.game, null, { timeout: 60000 });
     check(`${name}: the best survives a reload`, await page.evaluate(() => game.save.best) === first.best);

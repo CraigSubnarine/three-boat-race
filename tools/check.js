@@ -71,5 +71,24 @@ for (const swing of [0.4, 0.9, 2]) {
   for (let i = 0; i < 60 * 60; i++) stepRun(course, b, { steer: 0 }, 1 / 60);
   check('hands off still slides round the shore', b.dist > 200, `${b.dist.toFixed(0)} m in a minute`);
 }
+// The other maps: every boat gets round them, by every way through, without being put back.
+for (const id of Object.keys(COURSES).filter(id => id !== 'cay')) {
+  const c = buildCourse(id), gold = COURSES[id].medals[0], best = [];
+  for (const boat of Object.keys(BOATS)) for (const cuts of [[], ...c.cuts.map(k => [k.id])]) {
+    const b = newRun(c, boat), n = { reset: 0, drop: 0, pipe: 0, cut: new Set() };
+    while (!b.done && b.t < 200) { stepRun(c, b, botInput(c, b, { cuts }), 1 / 60); for (const e of b.events) e.type === 'cut' ? n.cut.add(e.id) : e.type in n && n[e.type]++; }
+    best.push(b.time);
+    if (!b.done || n.reset || cuts.some(k => !n.cut.has(k))) check(`${id}: ${boat} by ${cuts[0] ?? 'the main way'}`, false, `${b.t.toFixed(0)} s, ${n.reset} resets`);
+    if (id === 'yard' && (n.drop < 4 || n.pipe !== 2)) check(`yard: ${boat} drops twice and rides the pipe every lap`, false, JSON.stringify(n));
+  }
+  check(`${id}: every boat, every way round`, best.every(Number.isFinite), `best ${Math.min(...best).toFixed(1)}, gold ${gold}`);
+  check(`${id}: gold is near the best a clean run does`, Math.abs(Math.min(...best) - gold) < 4);
+}
+{ // a full grid with boats that can knock each other about
+  const runs = Object.keys(BOATS).map((boat, i) => newRun(course, boat, i, 4));
+  for (let i = 0; i < 60 * 100; i++) { runs.forEach((b, k) => stepRun(course, b, botInput(course, b, { lane: k / 2 - 0.75 }), 1 / 60)); for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) shove(runs[a], runs[b]); }
+  const placed = standings(runs);
+  check('four boats race, all finish, placed by time', runs.every(b => b.done) && placed.every((b, i) => !i || placed[i - 1].time <= b.time), placed.map(b => b.time.toFixed(1)).join(' '));
+}
 check('times survive the leaderboard score', Math.abs(toTime(toScore(83.456)) - 83.456) < 0.001);
 process.exit(failed ? 1 : 0);

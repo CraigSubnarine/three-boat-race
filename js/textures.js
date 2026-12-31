@@ -4,6 +4,8 @@ import * as THREE from 'three';
 let seed = 11;
 export const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // the same cay every time
 
+export const reseed = (n = 4711) => { seed = n; };
+
 // Smooth noise that tiles every `period` cells, and layers of it (0..1).
 const lattice = Array.from({ length: 4096 }, rand);
 const cell = (x, y, px, py) => lattice[((((x % px) + px) % px) * 57 + (((y % py) + py) % py) * 131) & 4095];
@@ -84,6 +86,8 @@ export const rock = () => pixels(256, 256, (u, v) => {
   const moss = smooth(0.56, 0.72, fbm(u + 0.5, v, 3)) * 0.5, g = (rand() - 0.5) * 18;
   return mix(c, [92, 108, 52], moss).map(k => k + g);
 });
+export const snow = () => pixels(256, 256, (u, v) => { const n = fbm(u, v, 5), drift = fbm(u, v, 3, 18, 3); return mix([150, 172, 194], [240, 246, 250], clamp(n * 0.7 + drift * 0.6 - 0.1)).map(k => k + (rand() - 0.5) * 10); });
+export const hide = () => pixels(128, 128, (u, v) => { const n = fbm(u, v, 6), scale = Math.abs(fbm(u, v, 22, 22, 2) - 0.5) * 2; return mix([120, 116, 100], [230, 222, 196], clamp(n * 0.6 + scale * 0.9)); }); // scaly skin, tinted by the material
 export const bark = () => pixels(64, 128, (u, v) => {
   const ring = Math.abs(((v * 12 + fbm(u, v, 4) * 0.7) % 1) - 0.5) * 2;
   return mix([92, 66, 42], [182, 148, 106], ring * 0.7 + fbm(u, v, 8, 16) * 0.4).map(k => k + (rand() - 0.5) * 16);
@@ -165,7 +169,8 @@ export const blob = () => canvasTexture(64, 64, g => { const r = g.createRadialG
 
 // The sky, wrapped all the way round (equirectangular): sun, clouds and hazy far-off islands. It's also what the boat
 // and the sea reflect.
-export function sky(sun) {
+// p: colours [horizon, middle, top, cloud shade, cloud light, glow, land far, land near], and how much cloud (0..1).
+export function sky(sun, p) {
   const W = 1024, H = 512, sunLon = Math.atan2(sun.z, sun.x), sunLat = Math.asin(sun.y);
   const t = canvasTexture(W, H, g => {
     const img = g.createImageData(W, H);
@@ -173,18 +178,18 @@ export function sky(sun) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const u = x / W, lat = (0.5 - y / H) * Math.PI, lon = (u - 0.5) * Math.PI * 2, up = Math.sin(lat);
       let c;
-      if (lat <= 0) c = mix([138, 150, 146], [18, 46, 58], smooth(0, 0.5, -up));
+      if (lat <= 0) c = mix(p.low.map(k => k * 0.65), [18, 46, 58], smooth(0, 0.5, -up));
       else {
-        c = mix([226, 206, 172], [140, 164, 174], smooth(0, 0.26, up));
-        c = mix(c, [48, 78, 112], smooth(0.18, 0.95, up));
+        c = mix(p.low, p.mid, smooth(0, 0.26, up));
+        c = mix(c, p.top, smooth(0.18, 0.95, up));
         const cos = Math.sin(lat) * Math.sin(sunLat) + Math.cos(lat) * Math.cos(sunLat) * Math.cos(lon - sunLon), near = Math.max(0, cos);
-        const v = 0.9 / (up + 0.28), n = fbm(u, v / 6, 14, 14, 5), cover = smooth(0.38, 0.62, n) * smooth(0.01, 0.1, up);
+        const v = 0.9 / (up + 0.28), n = fbm(u, v / 6, 14, 14, 5), cover = smooth(0.68 - p.cloud * 0.4, 0.92 - p.cloud * 0.4, n) * smooth(0.01, 0.1, up);
         const lit = cover && fbm(u + (sunLon > lon ? 0.004 : -0.004), (v - 0.06) / 6, 14, 14, 5);
-        if (cover) c = mix(c, mix([70, 78, 90], [238, 222, 196], clamp(0.42 + (n - lit) * 10 + near * 0.35 - smooth(0.55, 0.8, n) * 0.35)), cover * 0.95);
-        c = mix(c, [255, 214, 150], near ** 12 * 0.6);
+        if (cover) c = mix(c, mix(p.shade, p.light, clamp(0.42 + (n - lit) * 10 + near * 0.35 - smooth(0.55, 0.8, n) * 0.35)), cover * 0.95);
+        c = mix(c, p.glow, near ** 12 * 0.6);
         c = mix(c, [255, 252, 236], clamp(near ** 160 * 0.9 + smooth(0.9983, 0.9992, cos)));
         const ridge = ridges[x];
-        c = mix(c, mix([96, 108, 112], [186, 180, 160], clamp(1 - up / ridge)), smooth(ridge + 0.007, ridge - 0.003, up));
+        c = mix(c, mix(p.far, p.low, clamp(1 - up / ridge)), smooth(ridge + 0.007, ridge - 0.003, up));
       }
       img.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
     }

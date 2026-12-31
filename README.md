@@ -1,10 +1,10 @@
 # The Grate Race
 
-An arcade speedboat time trial in three.js: two laps of a Caribbean cay with boost cans, big jumps and two hidden shortcuts. Design calls are in `PLAN.md`.
+An arcade speedboat racer in three.js: five courses, four boats, computer racers and online rooms for up to 6. Design calls are in `PLAN.md`.
 
-**Status (2026-12-31):** live, with four boats to pick from, at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests; the feel hasn't been checked by hand or on a real phone yet.
+**Status (2026-12-31):** live at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests, and two browsers raced over the real network, directly and through the relay. Not yet tested on a real phone by Claude.
 
-**Next step:** Craig tries all four boats and says how the handling, the speed and the tilt feel. Then tune.
+**Next step:** Craig races all five maps, against the computer and with a friend. Then tune rivals, medals and maps.
 
 ## Run it
 
@@ -15,18 +15,18 @@ Google sign-in can't return to these addresses (they aren't on the Supabase redi
 
 ## Replay hooks
 
-Four boats with different stats, best time, medals, a ghost of your best run, split times against it, shortcuts to find, and a leaderboard (`three-boat-race`; times are stored as 600,000 minus milliseconds, because the boards keep the highest score).
+Five maps, four boats with different stats, computer racers (easy, normal, hard), online rooms, and per map: best time, medals, a ghost of your best run (when racing alone), hidden shortcuts and a leaderboard (`three-boat-race`; Cutlass Cay has mode '', the others their map id; times are stored as 600,000 minus milliseconds, because the boards keep the highest score).
 
 ## Files
 
-- `js/course.js` the course as data, `js/sim.js` boat rules, `js/bot.js` the test driver (also races behind the menu)
-- `js/view.js` three.js drawing, `js/textures.js` every texture (painted in code), `js/picture.js` the PS2 picture (480 lines, bloom, glare, speed blur), `js/audio.js` sound, `js/game.js` menus, controls and the race loop
+- `js/course.js` the maps as data, `js/sim.js` boat rules, `js/bot.js` the computer driver
+- `js/view.js` boats, spray and camera, `js/world.js` each map's scenery, `js/textures.js` every texture (painted in code), `js/picture.js` the PS2 picture, `js/audio.js` sound, `js/game.js` menus, controls, rivals, online races and the race loop, `js/net.js` rooms (WebRTC with the host as hub, Supabase to find each other, relay fallback)
 - `js/arcade.js` shared by every game: don't edit it here
 
 ## Tests
 
 - `node tools/check.js`: rules in Node, a few seconds
-- `node tools/playtest.js` (with `tools/serve.py` running, `NODE_PATH` pointing at a folder with `playwright-core`): real page at phone, sideways and desktop size, about 30 s
+- `node tools/playtest.js` (with `tools/serve.py` running, `NODE_PATH` pointing at a folder with `playwright-core`): real page at phone, sideways and desktop size, plus three tabs racing in one room, about 30 s. `?net=local` keeps rooms inside one browser; `?relay=1` forces the relay
 
 ## Lessons for the shared playbook
 
