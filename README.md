@@ -1,17 +1,17 @@
 # Reef Rocket
 
-An arcade speedboat time trial in three.js: two laps of a Caribbean cay with boost cans, big jumps and two hidden shortcuts. Design calls are in `PLAN.md`; the pitch is in `BRIEF.md`.
+An arcade speedboat time trial in three.js: two laps of a Caribbean cay with boost cans, big jumps and two hidden shortcuts. Design calls are in `PLAN.md`.
 
-**Status (2026-12-31):** first version built and passing its tests in headless Chromium. Not yet played by a person or on a real phone. Private: no Pages, no Arcade card.
+**Status (2026-12-31):** first version live at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests; the feel hasn't been checked by hand or on a real phone yet.
 
-**Next step:** Craig plays it and says how the handling, the speed and the tilt feel. Then tune, and publish if he's happy.
+**Next step:** Craig plays it and says how the handling, the speed and the tilt feel. Then tune.
 
 ## Run it
 
 - Computer: `python tools/serve.py`, then http://localhost:8791/
 - Phone on the same Wi-Fi: `python tools/serve.py --phone`, then open the address it prints. The phone warns about the certificate once (it's a throwaway one; tilt only works on https pages). Windows may ask to let Python through the firewall: allow private networks.
 
-Google sign-in can't return to these addresses (they aren't on the Supabase redirect list), so posting to the leaderboard starts working once the game is published.
+Google sign-in can't return to these addresses (they aren't on the Supabase redirect list): test it on the live page.
 
 ## Replay hooks
 
@@ -26,7 +26,7 @@ Best time, medals, a ghost of your best run, split times against it, shortcuts t
 ## Tests
 
 - `node tools/check.js`: rules in Node, a few seconds
-- `node tools/playtest.js` (with `tools/serve.py` running, `NODE_PATH` as in `CLAUDE.md`): real page at phone, sideways and desktop size, about 30 s
+- `node tools/playtest.js` (with `tools/serve.py` running, `NODE_PATH` pointing at a folder with `playwright-core`): real page at phone, sideways and desktop size, about 30 s
 
 ## Lessons for the shared playbook
 
