@@ -13,10 +13,10 @@ const store = { // the keys keep the game's first name, so nobody loses a best t
   set(k, v) { try { localStorage.setItem('reef-rocket-' + k, JSON.stringify(v)); } catch {} },
 };
 const settings = { sound: true, music: true, steer: 'touch', sens: 'normal', ghost: true, vibrate: true, picture: 'ps2', rivals: 'normal', ...store.get('settings', {}) };
-// Best scores (see toScore) as best (Cutlass Cay) and best_<map>; true for every hidden shortcut found.
-let save = { best: 0, ...store.get('save', {}) };
-// The first map came before there were others, so its best, ghost and leaderboard have no map name on them.
-const bestKey = id => id === 'cay' ? 'best' : 'best_' + id, ghostKey = id => id === 'cay' ? 'ghost' : 'ghost_' + id, modeOf = id => id === 'cay' ? '' : id;
+// Best scores (see toScore) as best2_<map>; true for every hidden shortcut found.
+let save = store.get('save', {});
+// 2: the maps were made longer, so times from before can't be compared. Raise it if a map's length changes again.
+const bestKey = id => 'best2_' + id, ghostKey = id => 'ghost2_' + id, modeOf = id => id + '-2';
 const bestOf = id => save[bestKey(id)] || 0;
 
 const app = { state: 'menu', manual: false, menuOpen: false }; // menuOpen: the pause menu over an online race, which doesn't stop
@@ -71,6 +71,7 @@ function loadMap(id = map) {
   course = built[id] ??= buildCourse(id);
   ghost = store.get(ghostKey(id), null);
   view.setCourse(course);
+  audio.mood(id);
   view.ready = true;
   if (!['playing', 'paused', 'over'].includes(app.state)) lapBehind();
 }
@@ -173,7 +174,7 @@ function startRace(slot = 0, of = 1, laps = 0) { // laps: only a room's host cha
     const n = settings.rivals === 'off' ? 1 : RACERS, ids = Object.keys(BOATS);
     of = n;
     slot = Math.floor((n - 1) / 2);
-    rivals = Array.from({ length: n }, (_, i) => i).filter(i => i !== slot).map((i, k) => addCpu('r' + i, CPU_NAMES[k], ids[(ids.indexOf(boat) + 1 + k) % 4], i, n, settings.rivals));
+    rivals = Array.from({ length: n }, (_, i) => i).filter(i => i !== slot).map((i, k) => addCpu('r' + i, CPU_NAMES[k], ids[(ids.indexOf(boat) + 1 + k) % ids.length], i, n, settings.rivals));
   }
   app.state = 'playing';
   app.menuOpen = false;
@@ -337,7 +338,7 @@ function openRooms() {
 }
 function startOnline() { // the host
   const people = lobby.players.slice(0, RACERS), ids = Object.keys(BOATS);
-  const cpus = $('set-roomcpu').checked ? CPU_NAMES.slice(0, RACERS - people.length).map((name, i) => ({ id: '', name, boat: ids[i % 4] })) : [];
+  const cpus = $('set-roomcpu').checked ? CPU_NAMES.slice(0, RACERS - people.length).map((name, i) => ({ id: '', name, boat: ids[i % ids.length] })) : [];
   const grid = [...people, ...cpus];
   room.locked = true;
   room.send({ t: 'go', map: lobby.map, laps: lobby.laps, grid });
@@ -565,6 +566,10 @@ function onEvent(e) {
   if (e.type === 'boost' || e.type === 'jump' || e.type === 'aground') audio.play(e.type);
   if (e.type === 'pipe') audio.play('boost');
   if (e.type === 'drop') audio.play('jump');
+  if (e.type === 'hit') { audio.play('zap'); view.bump(16); buzz(70); banner({ cannon: 'CANNON!', bomb: 'LAVA BOMB!', icefall: 'ICE!', bolt: 'STRUCK!', laser: 'ZAPPED!', flame: 'BURNED!', slam: 'SLAMMED!' }[e.kind], '', 0.9); }
+  if (e.type === 'geyser') { audio.play('geyser'); buzz(50); }
+  if (e.type === 'pull') { audio.play('pull'); buzz(40); }
+  if (e.type === 'pad') { audio.play('boost'); buzz(25); }
   if (e.type === 'aground') banner('AGROUND!', 'Hit that ramp with boost to clear the sand');
   if (e.type === 'land') { audio.play('land', e.hard); view.splash(run, e.hard); buzz(30); }
   if (e.type === 'bump') { audio.play('bump'); view.bump(e.hard); buzz(40); }

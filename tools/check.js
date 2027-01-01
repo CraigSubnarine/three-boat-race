@@ -26,7 +26,7 @@ const plain = drive({}), slow = drive({ boost: false }), cave = drive({ cuts: ['
 const barSlow = drive({ cuts: ['bar'], boost: false });
 for (const [name, r] of Object.entries({ plain, slow, cave, bar, both, barSlow })) console.log(name.padEnd(8), report(r));
 
-check('lap length is about 2 km', course.length > 1600 && course.length < 2600, `${course.length.toFixed(0)} m`);
+for (const id of Object.keys(COURSES)) { const l = buildCourse(id).length; check(`${id}: a long lap`, l > 2700 && l < 3600, `${l.toFixed(0)} m`); }
 for (const [name, r] of Object.entries({ plain, slow, cave, bar, both })) check(`${name}: finishes both laps with no resets`, r.b.done && r.seen.reset === 0 && r.seen.lap === 1);
 check('the main course needs no shortcut', plain.seen.cut.size === 0);
 check('ramps launch the boat', plain.seen.jump >= 6);
@@ -79,13 +79,26 @@ for (const id of Object.keys(COURSES).filter(id => id !== 'cay')) {
     while (!b.done && b.t < 200) { stepRun(c, b, botInput(c, b, { cuts }), 1 / 60); for (const e of b.events) e.type === 'cut' ? n.cut.add(e.id) : e.type in n && n[e.type]++; }
     best.push(b.time);
     if (!b.done || n.reset || cuts.some(k => !n.cut.has(k))) check(`${id}: ${boat} by ${cuts[0] ?? 'the main way'}`, false, `${b.t.toFixed(0)} s, ${n.reset} resets`);
-    if (id === 'yard' && (n.drop < 4 || n.pipe !== 2)) check(`yard: ${boat} drops twice and rides the pipe every lap`, false, JSON.stringify(n));
+    const drops = (c.levels ?? []).filter((l, i) => i && c.levels[i - 1].y - l.y > 4 && l.s - c.levels[i - 1].s < 6).length;
+    if (!cuts.length && (n.drop < drops * 2 || n.pipe !== (c.pipe ? 2 : 0))) check(`${id}: ${boat} takes all ${drops} drops and any pipe every lap`, false, JSON.stringify(n));
   }
   check(`${id}: every boat, every way round`, best.every(Number.isFinite), `best ${Math.min(...best).toFixed(1)}, gold ${gold}`);
   check(`${id}: gold is near the best a clean run does`, Math.abs(Math.min(...best) - gold) < 4);
 }
+// Hazards: each does its job when live, nothing when not, warns first, and leaves a way round.
+for (const id of Object.keys(COURSES)) {
+  const c = buildCourse(id), bad = [], does = { hit: 'hit', lift: 'geyser', pull: 'pull', pad: 'pad' };
+  for (const h of c.hazards) {
+    const met = live => { let t = 0; while ((hazardOn(h, t) !== live || hazardOn(h, t + 0.1) !== live) && t < 20) t += 0.01; const b = newRun(c), [x, z] = blockAt(h, t + 0.05); Object.assign(b, { t: t + 0.05, x, z, y: h.level, vx: h.tx * 30, vz: h.tz * 30, h: Math.atan2(h.tx, h.tz) }); stepRun(c, b, { steer: 0 }, 1 / 60); return b.events.some(e => e.type === does[h.does]); };
+    if (!met(true)) bad.push(`${h.kind}@${h.at} does nothing`);
+    if (h.every && met(false)) bad.push(`${h.kind}@${h.at} hits when it is off`);
+    if (h.every && h.every * (1 - h.up) < WARN) bad.push(`${h.kind}@${h.at} has no time to warn`);
+    if (h.does === 'hit' && h.w * 2 - h.wide * 2 < 9) bad.push(`${h.kind}@${h.at} fills the channel`);
+  }
+  check(`${id}: its ${c.hazards.length} hazards work, warn and leave room`, c.hazards.length > 0 && !bad.length, bad.join(', '));
+}
 { // a full grid with boats that can knock each other about
-  const runs = Object.keys(BOATS).map((boat, i) => newRun(course, boat, i, 4));
+  const runs = Object.keys(BOATS).slice(0, 4).map((boat, i) => newRun(course, boat, i, 4));
   for (let i = 0; i < 60 * 100; i++) { runs.forEach((b, k) => stepRun(course, b, botInput(course, b, { lane: k / 2 - 0.75 }), 1 / 60)); for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) shove(runs[a], runs[b]); }
   const placed = standings(runs);
   check('four boats race, all finish, placed by time', runs.every(b => b.done) && placed.every((b, i) => !i || placed[i - 1].time <= b.time), placed.map(b => b.time.toFixed(1)).join(' '));

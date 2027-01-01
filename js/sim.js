@@ -16,10 +16,17 @@ const BOATS = {
   hummingbird: { ...BOAT, name: 'Hummingbird', line: 'Light and twitchy. Turns on a coin, flies off ramps, hates walls.', speed: 60, boostSpeed: 82, accel: 48, boostAccel: 85, turn: 2.8, brakeTurn: 3.8, grip: 6.2, launch: 0.16, bump: 1.6, scrub: 0, burn: 0.27 },
   marlin: { ...BOAT, name: 'Black Marlin', line: 'A dragster with a spear for a nose. Fastest by far, but corners and thirst cost it.', speed: 74, boostSpeed: 97, accel: 19, boostAccel: 62, turn: 2.1, brakeTurn: 2.9, grip: 4.5, launch: 0.115, bump: 1.2, scrub: 0.9, burn: 0.4 },
   grouper: { ...BOAT, name: 'Iron Grouper', line: 'Half boat, half bomber. Slow to wake, sips boost, shrugs off the shore.', speed: 62, boostSpeed: 84, accel: 23, boostAccel: 70, turn: 2.15, brakeTurn: 3.05, grip: 4.7, launch: 0.135, bump: 0.3, scrub: 0.2, burn: 0.23 },
+  viper: { ...BOAT, name: 'Twin Viper', line: 'Two thin hulls that bite. Corners on rails, but every knock stings.', speed: 65, boostSpeed: 86, accel: 34, boostAccel: 76, turn: 2.6, brakeTurn: 3.5, grip: 8, launch: 0.125, bump: 1.5, scrub: 0, burn: 0.33 },
+  manta: { ...BOAT, name: 'Ghost Manta', line: 'A wing that barely touches the water. Savage boost, slides like soap.', speed: 64, boostSpeed: 96, accel: 27, boostAccel: 110, turn: 2.6, brakeTurn: 3.7, grip: 4, launch: 0.165, bump: 1.1, scrub: 0.15, burn: 0.41 },
+  witch: { ...BOAT, name: 'Swamp Witch', line: 'An airboat with a grudge. Leaps off the line and drifts for fun.', speed: 63, boostSpeed: 83, accel: 60, boostAccel: 92, turn: 2.7, brakeTurn: 4, grip: 3.7, launch: 0.15, bump: 0.8, scrub: 0.05, burn: 0.25 },
+  shark: { ...BOAT, name: 'Tin Shark', line: 'A riveted iron submarine. Takes an age to get going and then nothing stops it.', speed: 69, boostSpeed: 87, accel: 16, boostAccel: 58, turn: 2, brakeTurn: 2.8, grip: 5.2, launch: 0.11, bump: 0.15, scrub: 0.25, burn: 0.28 },
 };
 
 // slot, of: a place on the start line, side by side.
 const PIPE = { speed: 100, accel: 130, launch: 12 };
+const PAD = { secs: 1.1, faster: 1.06, accel: 110 }; // a pad: this long at a bit over the boat's boosted speed, no fuel used
+const HIT = { keep: 0.5, fuel: 0.15, safe: 1.8 }; // a hit: the speed kept, fuel lost, and seconds before another can land
+const LIFT = 13.5; // a geyser's throw
 
 // Two boats touching: a shove apart. `fixed` is a boat someone else's browser moves, so only `a` gives way.
 function shove(a, b, fixed = false) {
@@ -38,7 +45,7 @@ function newRun(course, boat = 'seven', slot = 0, of = 1) {
   const p = course.main[0], off = (slot - (of - 1) / 2) * 6.2;
   return {
     boat, pace: 1, x: p.x - p.tz * off, z: p.z + p.tx * off, y: levelAtS(course, 0), vy: 0, h: Math.atan2(p.tx, p.tz), vx: 0, vz: 0, yaw: 0, air: false, fuel: 0.3, boosting: false,
-    t: 0, dist: 0, s: 0, lap: 1, laps: course.def.laps, done: false, time: 0, pipe: false, taken: new Set(), onRamp: null, stuck: 0, aground: false, cut: null, events: [],
+    t: 0, dist: 0, s: 0, lap: 1, laps: course.def.laps, done: false, time: 0, pipe: false, zoom: 0, safe: 0, taken: new Set(), onRamp: null, stuck: 0, aground: false, cut: null, events: [],
   };
 }
 
@@ -55,6 +62,8 @@ function stepRun(course, b, input, dt) {
   const boosting = input.boost && b.fuel > 0;
   if (boosting && !b.boosting) b.events.push({ type: 'boost' });
   b.boosting = boosting;
+  b.zoom = Math.max(0, b.zoom - dt);
+  b.safe = Math.max(0, b.safe - dt);
   if (boosting) b.fuel = Math.max(0, b.fuel - S.burn * dt);
 
   // Helm: slower to answer in the air, and weaker when barely moving.
@@ -64,9 +73,9 @@ function stepRun(course, b, input, dt) {
   b.h += b.yaw * dt;
 
   if (!b.air) {
-    const top = (b.pipe ? PIPE.speed : boosting ? S.boostSpeed : S.speed) * b.pace;
+    const top = (b.pipe ? PIPE.speed : b.zoom ? S.boostSpeed * PAD.faster : boosting ? S.boostSpeed : S.speed) * b.pace;
     if (input.brake) fwd -= fwd * S.brakeDrag * dt;
-    else if (fwd < top) fwd = Math.min(top, fwd + (b.pipe ? PIPE.accel : boosting ? S.boostAccel : S.accel) * dt);
+    else if (fwd < top) fwd = Math.min(top, fwd + (b.pipe ? PIPE.accel : b.zoom ? PAD.accel : boosting ? S.boostAccel : S.accel) * dt);
     fwd -= fwd * S.scrub * steer * steer * dt; // hard turns cost speed
     if (fwd > top) fwd -= (fwd - top) * Math.min(1, 1.2 * dt); // boost speed bleeds off, not snaps
     side *= Math.exp(-S.grip * dt);
@@ -81,7 +90,7 @@ function stepRun(course, b, input, dt) {
   b.z += b.vz * dt;
 
   const here = locate(course, b.x, b.z, S.hull), inside = here.inside;
-  const water = waveHeight(b.x, b.z, b.t) + levelAt(course, b.x, b.z, here);
+  const water = waveHeight(b.x, b.z, b.t) * course.swell + levelAt(course, b.x, b.z, here);
   if (inside > 0 && b.y - water < 4) { // shore: slide along it, lose speed by how square the hit was
     const nx = (b.x - here.p.x) / (here.d || 1), nz = (b.z - here.p.z) / (here.d || 1);
     b.x -= nx * inside;
@@ -103,6 +112,7 @@ function stepRun(course, b, input, dt) {
 
   // Rocks, wrecks, ice and very large feet.
   for (const o of course.blocks) {
+    if (o.flow && b.pipe) continue; // no traffic in the tube
     const [ox, oz] = blockAt(o, b.t), dx = b.x - ox, dz = b.z - oz, d = Math.hypot(dx, dz) || 1, near = o.r + S.hull;
     if (d >= near || b.y - water > 5) continue;
     const nx = dx / d, nz = dz / d, into = -(b.vx * nx + b.vz * nz);
@@ -113,6 +123,37 @@ function stepRun(course, b, input, dt) {
     b.vx = (b.vx + nx * into * 1.3) * keep;
     b.vz = (b.vz + nz * into * 1.3) * keep;
     if (into > 6) b.events.push({ type: 'bump', hard: into });
+  }
+
+  // Stage hazards: a box round each one's middle, lined up with the channel.
+  for (const h of course.hazards) {
+    if (Math.abs(h.x - b.x) + Math.abs(h.z - b.z) > 50 || !hazardOn(h, b.t) || b.y - water > 4) continue;
+    const [hx, hz] = blockAt(h, b.t), dx = b.x - hx, dz = b.z - hz, along = dx * h.tx + dz * h.tz, across = dz * h.tx - dx * h.tz;
+    if (Math.abs(along) > h.long + 1 || Math.abs(across) > h.wide + 1) continue;
+    if (h.does === 'pull') {
+      const d = Math.hypot(dx, dz) || 1, k = Math.max(0, 1 - d / (h.wide + 1));
+      b.vx += (-dx / d * 34 - dz / d * 26) * k * dt; // in, and round
+      b.vz += (-dz / d * 34 + dx / d * 26) * k * dt;
+      b.vx *= 1 - 0.7 * k * dt; b.vz *= 1 - 0.7 * k * dt;
+      if (!b.air) b.h -= 1.1 * k * dt;
+      if (k > 0.25 && !b.safe) { b.safe = HIT.safe; b.events.push({ type: 'pull' }); }
+    } else if (b.air) continue;
+    else if (h.does === 'pad') {
+      if (!b.zoom) b.events.push({ type: 'pad' });
+      b.zoom = PAD.secs;
+    } else if (b.safe) continue;
+    else if (h.does === 'lift') {
+      b.air = true;
+      b.vy = LIFT;
+      b.safe = 1;
+      b.events.push({ type: 'geyser' });
+    } else {
+      const keep = 1 - (1 - HIT.keep) * (0.6 + 0.4 * Math.min(1.3, S.bump)); // tough boats shrug some of it off
+      b.vx *= keep; b.vz *= keep;
+      b.fuel = Math.max(0, b.fuel - HIT.fuel);
+      b.safe = HIT.safe;
+      b.events.push({ type: 'hit', kind: h.kind });
+    }
   }
 
   // Ramps and the sand bar.

@@ -7,6 +7,9 @@ const audio = (() => {
   const LEAD = [7, null, 4, 7, null, 9, 7, null, 4, null, 0, 4, null, 7, 4, null, 9, null, 5, 9, null, 12, 9, null, 5, null, 0, 5, null, 9, 5, null,
     11, null, 7, 11, null, 14, 11, null, 7, null, 2, 7, null, 11, 9, null, 7, null, 4, 0, null, 4, 7, null, 12, null, null, 7, 4, null, 0, null];
   const ROOT = [0, 0, 5, 5, 7, 7, 0, 0];
+  // The night tune: a low synth run over A minor, F, C, G. Plays on the maps in NIGHT.
+  const NIGHT = ['ice', 'volcano', 'storm', 'neon'], ARP = [0, 12, 7, 12, 3, 12, 7, 10], LOW = [-3, -3, -7, -7, 0, 0, -5, -5];
+  let night = false;
   const hz = n => 523.25 * 2 ** (n / 12);
 
   function tone(freq, secs, { type = 'sine', gain = 0.2, to = freq, at = ctx.currentTime, out = master } = {}) {
@@ -37,6 +40,17 @@ const audio = (() => {
     if (nextNote < ctx.currentTime) nextNote = ctx.currentTime + 0.05;
     while (nextNote < ctx.currentTime + 0.3) {
       const i = step % LEAD.length, root = ROOT[Math.floor(i / 8)];
+      if (night) {
+        const low = LOW[Math.floor(i / 8)], third = low === -3 ? 3 : 4, n = ARP[i % 8] === 3 ? third : ARP[i % 8];
+        tone(hz(low - 24), 0.2, { type: 'sawtooth', gain: 0.1, at: nextNote, out: music });
+        tone(hz(low + n - 12), 0.26, { type: 'square', gain: 0.035, at: nextNote, out: music });
+        if (i % 4 === 0) tone(120, 0.16, { gain: 0.4, to: 42, at: nextNote, out: music });
+        if (i % 8 === 4) hiss(0.16, 1900, 0.2, nextNote, music);
+        if (i % 2) hiss(0.04, 8000, 0.07, nextNote, music);
+        nextNote += 60 / 128 / 2;
+        step++;
+        continue;
+      }
       if (LEAD[i] !== null) pan(LEAD[i], nextNote);
       if (i % 8 === 0 || i % 8 === 3 || i % 8 === 6) tone(hz(root - 36), 0.22, { type: 'triangle', gain: 0.2, at: nextNote, out: music });
       if (i % 2) hiss(0.05, 7000, 0.06, nextNote, music);
@@ -72,6 +86,7 @@ const audio = (() => {
       level();
       tuneTimer = tuneTimer || setInterval(schedule, 100);
     },
+    mood(map) { const was = night; night = NIGHT.includes(map); if (was !== night) step = 0; },
     suspend() { ctx?.suspend(); },
     resume() { ctx?.resume(); },
     // Called every frame while racing; quiet = menus.
@@ -90,6 +105,9 @@ const audio = (() => {
       if (name === 'jump') tone(300, 0.35, { gain: 0.16, to: 720 });
       if (name === 'land') { hiss(0.5, 700, Math.min(0.9, hard / 16)); tone(110, 0.25, { gain: 0.4, to: 45 }); }
       if (name === 'bump') { hiss(0.15, 300, 0.7); tone(140, 0.15, { type: 'square', gain: 0.16, to: 60 }); }
+      if (name === 'zap') { hiss(0.35, 3200, 0.8); tone(900, 0.35, { type: 'sawtooth', gain: 0.22, to: 70 }); tone(90, 0.4, { gain: 0.6, to: 35 }); }
+      if (name === 'geyser') { hiss(1.1, 1100, 0.9); tone(160, 0.6, { gain: 0.3, to: 640 }); }
+      if (name === 'pull') { hiss(0.9, 420, 0.8); tone(380, 0.8, { gain: 0.16, to: 90 }); }
       if (name === 'aground') hiss(0.7, 2500, 0.45);
       if (name === 'secret') [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, { type: 'triangle', gain: 0.22, at: ctx.currentTime + i * 0.09 }));
       if (name === 'count') tone(440, 0.2, { type: 'triangle', gain: 0.35 });

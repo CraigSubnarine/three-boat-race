@@ -170,11 +170,13 @@ export const blob = () => canvasTexture(64, 64, g => { const r = g.createRadialG
 // The sky, wrapped all the way round (equirectangular): sun, clouds and hazy far-off islands. It's also what the boat
 // and the sea reflect.
 // p: colours [horizon, middle, top, cloud shade, cloud light, glow, land far, land near], and how much cloud (0..1).
+// Extras: stars, aurora (0..1), city (a lit skyline), retro (a big striped sun), disc (the sun or moon's colour).
 export function sky(sun, p) {
+  const blocks = Array.from({ length: 160 }, () => 0.02 + 0.15 * rand() ** 2.2);
   const W = 1024, H = 512, sunLon = Math.atan2(sun.z, sun.x), sunLat = Math.asin(sun.y);
   const t = canvasTexture(W, H, g => {
     const img = g.createImageData(W, H);
-    const ridges = Array.from({ length: W }, (_, x) => 0.012 + 0.075 * Math.max(0, fbm(x / W, 0.3, 9, 9, 4) - 0.42) * 3); // islands on the horizon
+    const ridges = Array.from({ length: W }, (_, x) => p.city ? blocks[Math.floor(x / 6.4)] : 0.012 + 0.075 * Math.max(0, fbm(x / W, 0.3, 9, 9, 4) - 0.42) * 3); // islands on the horizon
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const u = x / W, lat = (0.5 - y / H) * Math.PI, lon = (u - 0.5) * Math.PI * 2, up = Math.sin(lat);
       let c;
@@ -182,14 +184,24 @@ export function sky(sun, p) {
       else {
         c = mix(p.low, p.mid, smooth(0, 0.26, up));
         c = mix(c, p.top, smooth(0.18, 0.95, up));
+        if (p.stars && rand() < 0.0035 * p.stars * smooth(0.05, 0.3, up)) c = mix(c, [255, 255, 255], 0.35 + rand() * 0.65);
         const cos = Math.sin(lat) * Math.sin(sunLat) + Math.cos(lat) * Math.cos(sunLat) * Math.cos(lon - sunLon), near = Math.max(0, cos);
         const v = 0.9 / (up + 0.28), n = fbm(u, v / 6, 14, 14, 5), cover = smooth(0.68 - p.cloud * 0.4, 0.92 - p.cloud * 0.4, n) * smooth(0.01, 0.1, up);
         const lit = cover && fbm(u + (sunLon > lon ? 0.004 : -0.004), (v - 0.06) / 6, 14, 14, 5);
         if (cover) c = mix(c, mix(p.shade, p.light, clamp(0.42 + (n - lit) * 10 + near * 0.35 - smooth(0.55, 0.8, n) * 0.35)), cover * 0.95);
-        c = mix(c, p.glow, near ** 12 * 0.6);
-        c = mix(c, [255, 252, 236], clamp(near ** 160 * 0.9 + smooth(0.9983, 0.9992, cos)));
+        if (p.aurora) for (const [at, k, color] of [[0.3, 1, [60, 255, 150]], [0.46, 0.7, [150, 90, 255]]]) { // curtains of light
+          const edge = at + 0.1 * Math.sin(lon * 2 + at * 20) + 0.05 * Math.sin(lon * 5 + 1), d = up - edge;
+          const a = (d > 0 ? Math.exp(-d * 5) : Math.exp(d * 45)) * (0.25 + 0.75 * fbm(u, 0.2, 90, 4, 2)) * smooth(0.3, 0.6, fbm(u, at, 5, 5, 2)) * k * p.aurora;
+          c = mix(c, color, clamp(a));
+        }
+        c = mix(c, p.glow, near ** (p.retro ? 5 : 12) * 0.6);
+        if (p.retro) {
+          const t = (up - sun.y) / 0.2, r = Math.acos(clamp(cos, -1, 1)) / 0.2; // -1 at its foot, 1 at the top
+          if (r < 1 && (t > 0.15 || (up * 42) % 1 > 0.28 - t * 0.35)) c = mix([255, 40, 150], [255, 224, 90], clamp(t * 0.5 + 0.5));
+        } else c = mix(c, p.disc ?? [255, 252, 236], clamp(near ** 160 * 0.9 + smooth(0.9983, 0.9992, cos)));
         const ridge = ridges[x];
-        c = mix(c, mix(p.far, p.low, clamp(1 - up / ridge)), smooth(ridge + 0.007, ridge - 0.003, up));
+        c = mix(c, mix(p.far, p.low, clamp(1 - up / ridge)), smooth(ridge + (p.city ? 0.001 : 0.007), ridge - 0.003, up));
+        if (p.city && up < ridge - 0.006 && x % 2 && y % 2 && rand() > 0.5) c = [[255, 90, 200], [80, 230, 255], [255, 210, 130]][(Math.floor(x / 6.4) * 7) % 3];
       }
       img.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
     }

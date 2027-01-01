@@ -15,7 +15,8 @@ export function createView(canvas) {
   scene.fog = new THREE.Fog('#b9b3a0', 60, 470);
   const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 1500);
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight();
-  scene.add(hemi, sun);
+  const lamp = new THREE.SpotLight(0xfff0d0, 0, 110, 0.5, 0.7, 1); // your headlight, on the dark maps
+  scene.add(hemi, sun, lamp, lamp.target);
   let course, world, home;
   const sea = (x, z, t) => seaAt(course, x, z, t);
 
@@ -54,6 +55,10 @@ export function createView(canvas) {
   const PAINT = {
     seven: { base: '#dcd6c8', main: '#a81a2c', trim: '#d9961e', number: '7' },
     hummingbird: { base: '#e0d8c0', main: '#d8a018', trim: '#127c80', number: '22' },
+    viper: { base: '#2a2e30', main: '#16191c', trim: '#7ad020', number: '13' },
+    manta: { base: '#b8c4d8', main: '#4a2a7a', trim: '#20c8d8', number: '' },
+    witch: { base: '#8a8c6a', main: '#23544a', trim: '#e07820', number: '66' },
+    shark: { base: '#9aa0a2', main: '#6a7276', trim: '#c03020', number: '', teeth: true },
     marlin: { base: '#aab4bc', main: '#1d3a78', trim: '#8fc0e8', number: '1' },
     grouper: { base: '#9a9a80', main: '#4f5a3a', trim: '#c8641c', number: '', teeth: true },
   };
@@ -184,6 +189,59 @@ export function createView(canvas) {
       both(0.36, x => flame(x, 0.45, -3.8, 1.2, body));
       drives(0.3, -3.4);
       boosters(0.95, 1.15, -1.9, 0.27, 2);
+    } else if (kind === 'viper') { // a racing catamaran: two long thin hulls, a low cab slung between them
+      both(0.98, x => loft({ x, z0: -3.5, len: 8.8, beam: 0.42, fine: 0.35, pow: 1.9, keel: -0.4, rise: 0.95, rail: 0.62, sheer: 0.22, plain: x < 0 }));
+      box(1.9, 0.16, 4.6, main, 0, 0.72, -0.7);
+      box(1.9, 0.1, 0.5, trim, 0, 0.76, 1.55, 0.25);
+      drop(0.78, 0.5, 1.9, 2.3, main, 0.78, -0.6);
+      canopy(0.58, 0.6, 1.7, 1.1, 0.82, 0.0, [-0.35, 0.3, 0.7], trim);
+      both(0.98, x => scoop(x, 1.02, -1.5, 0.17, 0.9));
+      wing(2.9, 1.6, -3.2, 1.3, 0.6);
+      both(1.45, x => box(0.05, 0.5, 0.8, trim, x, 1.6, -3.2));
+      both(0.98, x => { pipe(x, 0.4, -3.5, 0.2); flame(x, 0.4, -3.9, 1.1, body); });
+      both(0.98, x => box(0.05, 0.5, 0.26, dark, x, -0.1, -4));
+      boosters(0.5, 1.5, -1.9, 0.24, 1.7);
+    } else if (kind === 'manta') { // a flying wing: one broad swept slab with fins, glowing along its edges
+      loft({ z0: -3, len: 8, beam: 0.85, fine: 0.25, pow: 1.5, keel: -0.2, rise: 0.7, rail: 0.5, sheer: 0.2 });
+      for (const s of [-1, 1]) {
+        const shape = new THREE.Shape([[0.4, 3], [1.5, 1.2], [2.7, -1.9], [2.5, -2.8], [1.5, -2.1], [0.4, -2.7]].map(([x, z]) => new THREE.Vector2(x * s, z)));
+        const slab = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 2 }).rotateX(Math.PI / 2);
+        mesh(slab, main, 0, 0.72, 0, body).material.side = THREE.DoubleSide;
+        const edge = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.4, 3.05], [1.55, 1.25], [2.78, -1.9]].map(([x, z]) => new THREE.Vector3(x * s, 0.66, z))), 16, 0.055, 6);
+        mesh(edge, new THREE.MeshBasicMaterial({ color: 0x30e8f8 }), 0, 0, 0, body);
+        box(0.08, 0.85, 1.1, trim, 2.1 * s, 1.1, -2.2, -0.45);
+      }
+      canopy(0.55, 0.52, 2, 1.7, 0.72, 0.1, [-0.5, 0.55], trim);
+      both(0.5, x => { pipe(x, 0.5, -3, 0.24); flame(x, 0.5, -3.4, 1.5, body); });
+      box(0.1, 0.1, 3, trim, 0, 0.95, -1.6);
+      boosters(1.25, 1.1, -1.5, 0.28, 1.5);
+    } else if (kind === 'witch') { // an airboat: a flat punt, a closed cab, and a great caged fan behind
+      loft({ z0: -3.2, len: 7.2, beam: 1.3, fine: 0.62, pow: 2.6, keel: -0.12, rise: 0.75, rail: 0.5, sheer: 0.16 });
+      box(1.9, 0.5, 1.7, main, 0, 0.9, 0.1);
+      canopy(0.82, 0.95, 1.2, 1.2, 0.86, 0.35, [-0.55, 0, 0.55]);
+      box(0.7, 0.75, 1, dark, 0, 1.1, -1.6);
+      for (let i = 0; i < 3; i++) both(0.45, x => mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8), chrome, x, 1.4, -1.3 - i * 0.28, body).rotation.set(0, 0, x > 0 ? -0.9 : 0.9));
+      mesh(new THREE.TorusGeometry(1.45, 0.08, 8, 30), trim, 0, 1.95, -2.5, body);
+      mesh(new THREE.TorusGeometry(1.45, 0.05, 8, 30), dark, 0, 1.95, -2.1, body);
+      mesh(new THREE.TorusGeometry(0.8, 0.03, 6, 24), chrome, 0, 1.95, -2.5, body);
+      for (let i = 0; i < 6; i++) mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.9, 5), chrome, 0, 1.95, -2.52, body).rotation.z = i * Math.PI / 6;
+      for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(0.26, 2.7, 0.06), dark, 0, 1.95, -2.3, body).rotation.set(0, 0.35, i * Math.PI / 3);
+      both(0.5, x => box(0.07, 2.3, 0.7, main, x, 1.9, -3));
+      both(0.8, x => { pipe(x, 0.42, -3.2); flame(x, 0.42, -3.6, 1.2, body); });
+      boosters(1.5, 1.2, -1.2, 0.26, 1.3);
+    } else if (kind === 'shark') { // a riveted iron submarine running on the surface
+      loft({ z0: -3.3, len: 8.2, beam: 1.15, fine: 0.5, pow: 2.8, keel: -0.5, rise: 0.75, rail: 0.75, sheer: 0.08 });
+      drop(0.98, 0.62, 3.6, 2.9, main, 0.72, 0.1);
+      mesh(new THREE.CylinderGeometry(0.5, 0.62, 1.1, 20).scale(1, 1, 1.5), main, 0, 1.6, -0.4, body); // conning tower
+      canopy(0.46, 0.5, 0.75, 0.75, 2.1, -0.4, [-0.4, 0.4], trim);
+      for (const z of [0.9, 1.7, 2.4]) both(0.62 - z * 0.06, x => { mesh(new THREE.SphereGeometry(0.17, 12, 8), glass, x, 1.14 - z * 0.03, z, body); mesh(new THREE.TorusGeometry(0.18, 0.04, 6, 16).rotateX(Math.PI / 2), chrome, x, 1.16 - z * 0.03, z, body); });
+      box(0.1, 1.2, 1.2, trim, 0, 1.9, -2.2, -0.6); // the fin
+      mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), chrome, 0.2, 2.9, -0.6, body);
+      box(0.12, 0.12, 0.3, chrome, 0.2, 3.4, -0.5);
+      box(2.9, 0.08, 0.7, main, 0, 0.75, -2.7);
+      both(0.55, x => { pipe(x, 0.5, -3.3, 0.22); flame(x, 0.5, -3.7, 1.4, body); });
+      drives(0.4, -3.3);
+      boosters(1.35, 1.15, -1.3, 0.34, 1.8);
     } else { // Iron Grouper: broad and blunt, a bomber's nose glass, guns gone but the attitude kept
       loft({ z0: -3.4, len: 7.6, beam: 1.5, fine: 0.45, pow: 3.4, keel: -0.4, rise: 0.8, rail: 0.95, sheer: 0.25 });
       drop(1.05, 0.62, 1.6, 2.4, main, 1.12, -0.7);
@@ -220,6 +278,7 @@ export function createView(canvas) {
 
   // A boat on the water, with its shadow and the foam ribbon it lays behind it.
   const WAKE = 44;
+  let wakeTint = [1, 1, 1];
   function makeRacer(kind, name, ghost) {
     const boat = makeBoat(kind), body = boat.userData.body, group = new THREE.Group();
     boat.userData.pods.visible = false;
@@ -246,11 +305,12 @@ export function createView(canvas) {
       if (!trail.length || laid - trail[1]?.at > 1.6 || trail.length < 2) trail.unshift(here); else trail[0] = here;
       if (trail.length > WAKE) trail.pop();
       for (let i = 0; i < WAKE; i++) {
-        const p = trail[Math.min(i, trail.length - 1)], wide = 1 + (laid - p.at) * 0.085, y = waveHeight(p.x, p.z, t) + p.y + 0.07;
+        const p = trail[Math.min(i, trail.length - 1)], wide = 1 + (laid - p.at) * 0.085, y = waveHeight(p.x, p.z, t) * course.swell + p.y + 0.07;
         for (const s of [0, 1]) {
           const off = (s * 2 - 1) * wide, k = i * 2 + s;
           wakePos.set([p.x - p.fz * off, y, p.z + p.fx * off], k * 3);
           wakeUv.set([s, p.at * 0.09], k * 2);
+          wakeCol.set(wakeTint, k * 4);
           wakeCol[k * 4 + 3] = p.on * Math.max(0, 1 - i / (WAKE - 2)) * Math.max(0, 1 - (t - p.t) / 2.5);
         }
       }
@@ -342,6 +402,11 @@ export function createView(canvas) {
       sun.color.set(theme.sunlight); sun.intensity = theme.power;
       sun.position.copy(theme.sun).setY(0.75); // a little higher than it looks, so the near side of things isn't black
       for (const m of reflective) m.envMap = world.sky;
+      lamp.visible = !!theme.dark;
+      lamp.intensity = (theme.dark || 0) * 260;
+      wakeTint = theme.wake ?? [1, 1, 1].fill(1 - (theme.dark || 0) * 0.5);
+      spray.material.color.setRGB(...wakeTint);
+      picture.look(theme.look);
     },
     resize(w, h, sharp) {
       picture.resize(w, h, sharp);
@@ -362,6 +427,8 @@ export function createView(canvas) {
       clock += dt;
       const t = run.t, tall = camera.aspect < 1;
       world.update(run, clock);
+      hemi.intensity = world.theme.hemi[2] + world.flash * 5;
+      scene.backgroundIntensity = 1 + world.flash * 3;
       for (const r of racers.values()) r.used = false;
       racer('me', run.boat, '').draw(run, t, dt, steer, showroom);
       for (const o of others) racer(o.key, o.boat, o.name).draw(o, t, dt, o.steer || 0);
@@ -379,7 +446,7 @@ export function createView(canvas) {
       sprayGeo.attributes.position.needsUpdate = true;
 
       // Chase camera: behind the boat, swinging round a little late so turns read.
-      const fx = Math.sin(run.h), fz = Math.cos(run.h), speed = Math.hypot(run.vx, run.vz), level = levelAt(course, run.x, run.z), pushed = run.boosting || run.pipe;
+      const fx = Math.sin(run.h), fz = Math.cos(run.h), speed = Math.hypot(run.vx, run.vz), level = levelAt(course, run.x, run.z), pushed = run.boosting || run.pipe || run.zoom > 0;
       camH += Math.atan2(Math.sin(run.h - camH), Math.cos(run.h - camH)) * Math.min(1, 5 * dt);
       // Boost: the boat surges ahead of the camera, the view widens and the edges streak. In fast, out slowly.
       if (showroom) rush = shake = 0;
@@ -397,6 +464,8 @@ export function createView(canvas) {
       camera.lookAt(run.x + fx * 9, lookY, run.z + fz * 9);
       const fov = (tall ? 78 : 62) + rush * 21 + Math.max(0, speed - 25) * 0.2;
       camera.fov += (fov - camera.fov) * Math.min(1, 8 * dt);
+      lamp.position.set(run.x + fx * 2, run.y + 2.2, run.z + fz * 2);
+      lamp.target.position.set(run.x + fx * 40, run.y - 2, run.z + fz * 40);
       if (showroom) { // the boat turns on the spot, clear of the panel: above it on a tall screen, left of it on a wide one
         const d = tall ? 27 : 15.5, y = level;
         camera.position.set(run.x - home.tx * d, y + 4.6, run.z - home.tz * d);
@@ -409,7 +478,7 @@ export function createView(canvas) {
       camera.updateMatrixWorld();
       const sunDir = world.theme.sun, facing = camera.getWorldDirection(look).dot(sunDir);
       sunSpot.copy(sunDir).multiplyScalar(1000).add(camera.position).project(camera);
-      picture.draw(scene, camera, dt, { x: sunSpot.x * 0.5 + 0.5, y: sunSpot.y * 0.5 + 0.5, on: facing > 0 ? 1 : 0 }, rush * 1.15);
+      picture.draw(scene, camera, dt, { x: sunSpot.x * 0.5 + 0.5, y: sunSpot.y * 0.5 + 0.5, on: facing > 0 && world.theme.flare !== false ? 1 : 0 }, rush * 1.15);
     },
   };
 }

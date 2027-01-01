@@ -71,10 +71,11 @@ async function room(browser) {
   await guests[1].close({ runBeforeUnload: true });
   check('room: someone leaving takes their boat away', await wait(host, () => game.rivals.filter(r => !r.gone).length === 4) && await wait(guests[0], () => game.rivals.filter(r => !r.gone).length === 4));
   check('room: the rest finish', await go(130, async () => (await host.evaluate(() => game.app.state)) === 'over' && (await guests[0].evaluate(() => game.app.state)) === 'over'));
-  await go(12);
+  await go(35, async () => await host.evaluate(() => game.rivals.every(r => r.gone || r.run.done)));
+  await go(1);
   for (const p of [host, guests[0]]) { await p.evaluate(() => { for (let i = 0; i < 40; i++) game.frame(1 / 60); }); check('room: results for all five left', await p.evaluate(() => document.querySelectorAll('#results li').length === 5 && !/racing/.test(document.getElementById('results').textContent)), (await p.textContent('#results')).slice(0, 120)); }
   await guests[0].screenshot({ path: path.join(out, 'room-results.png') });
-  check('room: a 3-lap race runs the distance and leaves the 2-lap best alone', await host.evaluate(() => game.run.dist >= game.course.length * 3 && !game.save.best_isles));
+  check('room: a 3-lap race runs the distance and leaves the 2-lap best alone', await host.evaluate(() => game.run.dist >= game.course.length * 3 && !game.save.best2_isles));
   await host.click('#toRoom');
   await guests[0].click('#toRoom');
   check('room: back in the room together', await wait(host, () => document.querySelectorAll('#lobbyList li').length === 2) && await wait(guests[0], () => document.querySelectorAll('#lobbyList li').length === 2));
@@ -114,25 +115,25 @@ async function room(browser) {
     await tap('[data-action=settingsBack]');
     await tap('#main [data-action=play]');
     const maps = new Set();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 9; i++) {
       maps.add(await page.textContent('#mapName'));
       await page.evaluate(() => { game.loadMap(); for (let i = 0; i < 30; i++) game.frame(1 / 60); });
       await shot(`map${i}`);
       await tap('[data-action=nextMap]');
     }
-    check(`${name}: five maps to pick from, and round again`, maps.size === 5 && maps.has(await page.textContent('#mapName')));
+    check(`${name}: nine maps to pick from, and round again`, maps.size === 9 && maps.has(await page.textContent('#mapName')));
     check(`${name}: the map's outline is drawn`, await page.evaluate(() => { const c = document.getElementById('outline'); return c.offsetWidth > 60 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 200); }));
     check(`${name}: the map screen fits`, await page.evaluate(() => { const e = document.getElementById('maps'); return e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth; }));
     await page.selectOption('#set-rivals', 'off'); // alone first: the ghost and the splits
     await tap('[data-action=mapDone]');
     const names = new Set();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       names.add(await page.textContent('#boatName'));
       await steps(3.2);
       await shot(`boat${i}`);
       await tap('[data-action=nextBoat]');
     }
-    check(`${name}: four boats to pick from, and round again`, names.size === 4 && names.has(await page.textContent('#boatName')));
+    check(`${name}: eight boats to pick from, and round again`, names.size === 8 && names.has(await page.textContent('#boatName')));
     check(`${name}: the boat screen fits`, await page.evaluate(() => { const e = document.getElementById('boats'); return e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth; }));
     await tap('#boats [data-action=boatDone]');
     await steps(0.5);
@@ -192,13 +193,13 @@ async function room(browser) {
 
     // A full race by the bot, through both shortcuts, with a look at the sights.
     await page.evaluate(() => { game.app.bot = { cuts: ['cave', 'bar'] }; });
-    for (const [label, cond] of [['ramp', 'run.air && run.vy < 3'], ['falls', "run.cut === 'cave' || (run.s > 215 && run.s < 260)"], ['cave', "run.cut === 'cave' && run.s > 420"], ['turn', '!run.cut && run.s > 830'], ['bar', "run.cut === 'bar' && run.air"], ['lagoon', 'run.s > 1700']]) {
+    for (const [label, cond] of [['ramp', 'run.air && run.vy < 3'], ['falls', "run.cut === 'cave' || (run.s > 160 && run.s < 260)"], ['cave', "run.cut === 'cave' && run.s > 420"], ['turn', '!run.cut && run.s > 830'], ['bar', "run.cut === 'bar' && run.air"], ['lagoon', 'run.s > 2300']]) {
       check(`${name}: reaches the ${label}`, await until(cond));
       await shot(label);
     }
     await until('run.done');
     await shot('over');
-    const first = await page.evaluate(() => ({ state: game.app.state, best: game.save.best, cave: game.save.cave, bar: game.save.bar, splits: game.ghost?.splits.length }));
+    const first = await page.evaluate(() => ({ state: game.app.state, best: game.save.best2_cay, cave: game.save.cave, bar: game.save.bar, splits: game.ghost?.splits.length }));
     check(`${name}: finishes, saves the best and both shortcuts`, first.state === 'over' && first.best > 0 && first.cave && first.bar && first.splits >= 7, JSON.stringify(first));
     await tap('#over [data-action=race]');
     await page.evaluate(() => { game.app.bot = {}; });
@@ -206,7 +207,7 @@ async function room(browser) {
     await shot('ghost');
     check(`${name}: shows the gap to your best`, /^[−+]\d/.test(await page.textContent('#split')), await page.textContent('#split'));
     await until('run.done');
-    check(`${name}: a slower run keeps the best`, await page.evaluate(() => game.save.best) === first.best);
+    check(`${name}: a slower run keeps the best`, await page.evaluate(() => game.save.best2_cay) === first.best);
     // With rivals: places on screen, and everyone gets a result.
     await tap('#over [data-action=play]');
     await page.selectOption('#set-rivals', 'normal');
@@ -224,10 +225,10 @@ async function room(browser) {
     console.log('     leaderboard says:', await page.textContent('#boardMsg'));
     await tap('[data-action=boardBack]');
     await tap('#over [data-action=menu]');
-    check(`${name}: back to the menu with the best time`, /medals: \d of 5/.test(await page.textContent('#mainBest')), await page.textContent('#mainBest'));
+    check(`${name}: back to the menu with the best time`, /medals: \d of 9/.test(await page.textContent('#mainBest')), await page.textContent('#mainBest'));
     await page.reload();
     await page.waitForFunction(() => window.game, null, { timeout: 60000 });
-    check(`${name}: the best survives a reload`, await page.evaluate(() => game.save.best) === first.best);
+    check(`${name}: the best survives a reload`, await page.evaluate(() => game.save.best2_cay) === first.best);
     check(`${name}: no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
     await context.close();
   }

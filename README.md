@@ -1,10 +1,10 @@
 # The Grate Race
 
-An arcade speedboat racer in three.js: five courses, four boats, computer racers and online rooms for up to 6. Design calls are in `PLAN.md`.
+An arcade speedboat racer in three.js: nine courses, eight boats, stage hazards, computer racers and online rooms for up to 6. Design calls are in `PLAN.md`.
 
-**Status (2026-12-31):** live at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests, and two browsers raced over the real network, directly and through the relay. Not yet tested on a real phone by Claude.
+**Status (2027-01-01): live at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests, and two browsers raced over the real network, directly and through the relay. Not yet tested on a real phone by Claude.
 
-**Next step:** Craig races all five maps, against the computer and with a friend. Then tune rivals, medals and maps.
+**Next step:** Craig races all nine maps, against the computer and with a friend. Then tune rivals, medals and maps.
 
 ## Run it
 
@@ -15,7 +15,7 @@ Google sign-in can't return to these addresses (they aren't on the Supabase redi
 
 ## Replay hooks
 
-Five maps, four boats with different stats, computer racers (easy, normal, hard), online rooms, and per map: best time, medals, a ghost of your best run (when racing alone), hidden shortcuts and a leaderboard (`three-boat-race`; Cutlass Cay has mode '', the others their map id; times are stored as 600,000 minus milliseconds, because the boards keep the highest score).
+Nine maps, eight boats with different stats, computer racers (easy, normal, hard), online rooms, and per map: best time, medals, a ghost of your best run (when racing alone), hidden shortcuts and a leaderboard (`three-boat-race`; modes are `<map>-2`, the 2 because the maps were made longer on 2027-01-01; times are stored as 600,000 minus milliseconds, because the boards keep the highest score).
 
 ## Files
 
@@ -30,6 +30,8 @@ Five maps, four boats with different stats, computer racers (easy, normal, hard)
 
 ## Lessons for the shared playbook
 
+- Hazards that run on the race clock need no network messages, and can be tested in Node.
+- Warnings painted flat on the water can't be seen from a boat's height: stand them up as a ring of light.
 - A PS2 look comes from the picture as much as the models: draw at 480 lines and let the browser stretch it, add bloom and haze, use small painted textures, reflect the sky in anything shiny, and put soft blob shadows under things. The low resolution also pays for the effects on phones.
 - Speed blur that streaks out from the centre keeps the player and the way ahead sharp. Blending in old frames alone makes ghosts.
 - After raising a speed, rerun the bot: jumps get longer, and one flew straight past a shortcut's entrance.
