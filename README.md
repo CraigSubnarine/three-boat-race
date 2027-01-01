@@ -2,7 +2,7 @@
 
 An arcade speedboat racer in three.js: nine courses, eight boats, stage hazards, computer racers and online rooms for up to 6. Design calls are in `PLAN.md`.
 
-**Status (2027-01-01): live at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests, and two browsers raced over the real network, directly and through the relay. Not yet tested on a real phone by Claude.
+**Status (2027-01-01):** live at https://craigsubnarine.github.io/three-boat-race/ and on the Arcade. Passes its headless tests, and two browsers raced over the real network, directly and through the relay. Not yet tested on a real phone by Claude.
 
 **Next step:** Craig races all nine maps, against the computer and with a friend. Then tune rivals, medals and maps.
 
