@@ -36,6 +36,7 @@ The feeling: **sensation**. Speed, spray and big air, with a clock to beat. Crai
 | Boosters | Two jets swing up out of the deck while you boost |
 | Look | PlayStation 2 (Craig, 2026-12-31): painted textures, reflections, haze, sun glare, a soft 480-line picture. Gritty (Craig, 2026-12-31): heavy late-afternoon sky, dark sea, worn paint, rust, film grain. Settings > Picture has a Sharp option |
 | Menus and icons | Match the boats (Craig, 2026-12-31): gunmetal panels with cut corners, race red with an amber stripe, worn paint, slanted racing lettering, solid slanted icons. The icon is a picture taken from the game itself (Craig, 2026-12-31) |
+| Views | Chase, nose (your boat's own bow in front of you) and cockpit (dashboard, wheel and live dials in the boat's colours), switched by the camera button, the C key or Settings, and remembered (Craig, 2027-01-01). Aboard, the camera takes only part of the boat's pitch and lean, eased, to go easy on the stomach |
 | Boost feel | Blur only while boosting. The edges of the picture streak, the view widens, the boat pulls away from the camera, plus a shake, a thump and a buzz |
 | Sound | Engine, spray, chimes and two short tunes: steel pan by day, synth by night, all made in code |
 

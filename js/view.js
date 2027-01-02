@@ -262,6 +262,49 @@ export function createView(canvas) {
     Object.assign(boat.userData, { body, flames, pods, podY: pods.position.y, out: 0 });
     return boat;
   }
+  // --- Seen from aboard. Nose: where the camera sits on each boat, [height, distance forward], with its bow in view. ---
+  const NOSE = { seven: [1.75, 2], hummingbird: [1.75, 1.7], marlin: [1.7, 2.1], viper: [1.65, 1.8], manta: [1.6, 2.1], witch: [1.85, 1.5], shark: [2, 1.5], grouper: [2.1, 1.7] };
+  const AXLE = [1.75, 0.3]; // the cockpit's eye, the same in every boat
+  // The cockpit hangs in front of the camera, 1 m away, in the boat's own colours: windscreen, dashboard with live dials, wheel, bonnet.
+  const cabs = {};
+  function makeCab(kind) {
+    const cab = new THREE.Group(), frame = new THREE.Group(), main = shiny(PAINT[kind].main, null, 0.3), trim = shiny(PAINT[kind].trim, null, 0.3), dark = shiny(0x1c1f24, null, 0.08), chrome = shiny(0xd0ccc2, null, 0.9);
+    const hood = mesh(new THREE.SphereGeometry(1, 24, 16, Math.PI, Math.PI).scale(0.8, 0.36, 3.2), main, 0, -0.86, -1.12, cab);
+    mesh(hood.geometry.clone().scale(0.2, 1.02, 1), trim, 0, -0.86, -1.12, cab);
+    // The windscreen: a wall with a hole in it, stretched to the screen's shape.
+    const hole = [[-1, -0.6], [-0.93, 0.36], [-0.78, 0.5], [0, 0.55], [0.78, 0.5], [0.93, 0.36], [1, -0.6]], wall = new THREE.Shape([[-4, -3], [4, -3], [4, 3], [-4, 3]].map(p => new THREE.Vector2(...p)));
+    wall.holes.push(new THREE.Path(hole.map(p => new THREE.Vector2(...p))));
+    mesh(new THREE.ShapeGeometry(wall), dark, 0, 0, -1, frame);
+    const edge = new THREE.CurvePath();
+    hole.slice(1).forEach((p, i) => edge.add(new THREE.LineCurve3(new THREE.Vector3(...hole[i], -0.99), new THREE.Vector3(...p, -0.99))));
+    mesh(new THREE.TubeGeometry(edge, 60, 0.035, 8), main, 0, 0, 0, frame);
+    cab.add(frame);
+    mesh(new THREE.BoxGeometry(3.4, 0.6, 0.3), dark, 0, -0.63, -0.95, cab);
+    mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 12).rotateZ(Math.PI / 2), main, 0, -0.33, -0.82, cab); // the padded lip
+    mesh(new THREE.BoxGeometry(3.4, 0.012, 0.02), trim, 0, -0.385, -0.79, cab);
+    const dial = (x, label) => {
+      const map = canvasTexture(128, 128, g => {
+        g.fillStyle = '#0c0f12'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill();
+        g.translate(64, 64);
+        for (let i = 0; i <= 8; i++) { const a = Math.PI * (0.75 + i / 8 * 1.5); g.strokeStyle = i > 5 ? '#ff5a48' : '#f0ac32'; g.lineWidth = 6; g.beginPath(); g.moveTo(Math.cos(a) * 42, Math.sin(a) * 42); g.lineTo(Math.cos(a) * 54, Math.sin(a) * 54); g.stroke(); }
+        g.fillStyle = '#f0e9da'; g.font = '800 20px "Saira Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(label, 0, 46);
+      });
+      mesh(new THREE.CircleGeometry(0.075, 28), new THREE.MeshBasicMaterial({ map }), x, -0.475, -0.795, cab);
+      mesh(new THREE.TorusGeometry(0.077, 0.008, 8, 30), chrome, x, -0.475, -0.795, cab);
+      return mesh(new THREE.BoxGeometry(0.007, 0.055, 0.004).translate(0, 0.025, 0), new THREE.MeshBasicMaterial({ color: 0xff5a48 }), x, -0.475, -0.785, cab);
+    };
+    const needles = [dial(-0.17, 'KM/H'), dial(0.17, 'BOOST')], wheel = new THREE.Group();
+    mesh(new THREE.TorusGeometry(0.15, 0.017, 10, 40), dark, 0, 0, 0, wheel);
+    mesh(new THREE.TorusGeometry(0.15, 0.019, 10, 8, 0.5).rotateZ(Math.PI / 2 - 0.25), trim, 0, 0, 0, wheel); // the top, marked
+    for (const a of [0, 2.3, -2.3]) mesh(new THREE.BoxGeometry(0.022, 0.15, 0.01).translate(0, -0.075, 0).rotateZ(a), chrome, 0, 0, 0, wheel);
+    mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 18).rotateX(Math.PI / 2), trim, 0, 0, 0, wheel);
+    wheel.position.set(0, -0.44, -0.66);
+    wheel.rotation.x = -0.35;
+    cab.add(wheel);
+    Object.assign(cab.userData, { frame, wheel, needles });
+    scene.add(cab);
+    return cab;
+  }
   const wakeTex = tex.wake();
   wakeTex.wrapS = THREE.ClampToEdgeWrapping;
   const nameTag = name => {
@@ -383,7 +426,7 @@ export function createView(canvas) {
   };
 
   const eye = new THREE.Vector3(), aim = new THREE.Vector3();
-  let rush = 0, camH = 0, lookY = 0, shake = 0, clock = 0, fresh = true, width = 1, height = 1;
+  let nod = 0, lean = 0, rush = 0, camH = 0, lookY = 0, shake = 0, clock = 0, fresh = true, width = 1, height = 1;
   const sunSpot = new THREE.Vector3(), look = new THREE.Vector3();
   const jitter = k => (Math.random() - 0.5) * k;
 
@@ -432,14 +475,16 @@ export function createView(canvas) {
     bump(hard) { shake = Math.min(0.5, hard / 40); },
     // run: your boat's sim state. others: [{ key, name, steer, ...state }]. ghost: { x, y, z, h, boat } or null.
     // dt = 0 while paused. steer: for the lean. showroom: the boat screen.
-    render(run, { others = [], ghost = null, dt, steer = 0, showroom = false }) {
+    render(run, { others = [], ghost = null, dt, steer = 0, showroom = false, from = 'chase' }) { // from: chase, nose or cockpit
       clock += dt;
       const t = run.t, tall = camera.aspect < 1;
       world.update(run, clock);
       hemi.intensity = world.theme.hemi[2] + world.flash * 5;
       scene.backgroundIntensity = 1 + world.flash * 3;
       for (const r of racers.values()) r.used = false;
-      racer('me', run.boat, '').draw(run, t, dt, steer, showroom);
+      const mine = racer('me', run.boat, ''), body = mine.boat.userData.body, aboard = !showroom && from !== 'chase', inside = aboard && from === 'cockpit';
+      mine.draw(run, t, dt, steer, showroom);
+      body.visible = !inside;
       for (const o of others) racer(o.key, o.boat, o.name).draw(o, t, dt, o.steer || 0);
       if (ghost && Math.hypot(ghost.x - run.x, ghost.z - run.z) > 4) racer('ghost', ghost.boat, '', true).draw({ vx: 0, vz: 0, vy: 0, ...ghost }, t, 0, 0); // never blocks your own boat
       for (const [id, r] of racers) { r.group.visible = r.used; if (!r.used && racers.size > 9) forget(id, r); }
@@ -473,7 +518,29 @@ export function createView(canvas) {
       camera.lookAt(run.x + fx * 9, lookY, run.z + fz * 9);
       const fov = (tall ? 78 : 62) + rush * 21 + Math.max(0, speed - 25) * 0.2;
       camera.fov += (fov - camera.fov) * Math.min(1, 8 * dt);
-      lamp.position.set(run.x + fx * 2, run.y + 2.2, run.z + fz * 2);
+      for (const k in cabs) cabs[k].visible = false;
+      if (aboard) { // fixed to the boat, but taking only part of its pitch and lean, which is easier on the stomach
+        const [up, ahead] = inside ? AXLE : NOSE[run.boat];
+        mine.boat.updateWorldMatrix(true, true);
+        body.localToWorld(camera.position.set(0, up, ahead));
+        camera.position.y = Math.max(camera.position.y, sea(camera.position.x, camera.position.z, t) + 0.7) + jitter(shake * 0.35 + rush * 0.025) * (dt ? 1 : 0);
+        nod += (body.rotation.x * 0.5 - nod) * Math.min(1, 4 * dt); // eased, so landings don't snap your head
+        lean += (body.rotation.z * 0.35 - lean) * Math.min(1, 5 * dt);
+        camera.rotation.set(-nod - (inside ? 0.02 : 0.09), run.h + Math.PI, -lean, 'YXZ');
+        const base = (tall ? 80 : 64), want = base + rush * (inside ? 9 : 17) + Math.max(0, speed - 25) * 0.12;
+        camera.fov += (want - camera.fov) * (dt ? Math.min(1, 10 * dt) : 1);
+        if (inside) {
+          const cab = cabs[run.boat] ??= makeCab(run.boat), { frame, wheel, needles } = cab.userData, high = Math.tan(camera.fov * Math.PI / 360);
+          cab.visible = true;
+          cab.position.copy(camera.position);
+          cab.quaternion.copy(camera.quaternion);
+          frame.scale.set(high * camera.aspect / 1.02, high / 0.6, 1); // the same share of any screen
+          wheel.rotation.z += (-steer * 1.5 - wheel.rotation.z) * Math.min(1, 12 * dt);
+          [speed * 3.6 / 400, run.fuel].forEach((k, i) => { needles[i].rotation.z = Math.PI * 0.75 - Math.min(1, k) * Math.PI * 1.5; });
+        }
+      }
+      const beam = aboard ? 7 : 2; // from aboard it starts past the bow, or it would dazzle you
+      lamp.position.set(run.x + fx * beam, run.y + 2.2, run.z + fz * beam);
       lamp.target.position.set(run.x + fx * 40, run.y - 2, run.z + fz * 40);
       if (showroom) { // the boat turns on the spot, clear of the panel: above it on a tall screen, left of it on a wide one
         const d = tall ? 27 : 15.5, y = level;
@@ -487,7 +554,7 @@ export function createView(canvas) {
       camera.updateMatrixWorld();
       const sunDir = world.theme.sun, facing = camera.getWorldDirection(look).dot(sunDir);
       sunSpot.copy(sunDir).multiplyScalar(1000).add(camera.position).project(camera);
-      picture.draw(scene, camera, dt, { x: sunSpot.x * 0.5 + 0.5, y: sunSpot.y * 0.5 + 0.5, on: facing > 0 && world.theme.flare !== false ? 1 : 0 }, rush * 1.15);
+      picture.draw(scene, camera, dt, { x: sunSpot.x * 0.5 + 0.5, y: sunSpot.y * 0.5 + 0.5, on: facing > 0 && world.theme.flare !== false ? 1 : 0 }, rush * (aboard ? 0.9 : 1.15));
       if (stale) { stale.dispose(); stale = null; }
     },
   };

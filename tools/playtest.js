@@ -193,6 +193,14 @@ async function room(browser) {
     await shot('pause');
     await tap('#pause [data-action=retry]');
 
+    // The three views: by the button (or C), kept for next time, and drawn.
+    for (const v of ['nose', 'cockpit', 'chase']) {
+      if (options.hasTouch) await tap('#viewBtn'); else await page.keyboard.press('c');
+      await steps(4);
+      await shot(`view-${v}`);
+      check(`${name}: changes to the ${v} view`, await page.evaluate(() => game.settings.view + JSON.parse(localStorage.getItem('reef-rocket-settings')).view) === v + v);
+    }
+
     // A full race by the bot, through both shortcuts, with a look at the sights.
     await page.evaluate(() => { game.app.bot = { cuts: ['cave', 'bar'] }; });
     for (const [label, cond] of [['ramp', 'run.air && run.vy < 3'], ['falls', "run.cut === 'cave' || (run.s > 160 && run.s < 260)"], ['cave', "run.cut === 'cave' && run.s > 420"], ['turn', '!run.cut && run.s > 830'], ['bar', "run.cut === 'bar' && run.air"], ['lagoon', 'run.s > 2300']]) {

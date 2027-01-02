@@ -33,6 +33,7 @@ Nine maps, eight boats with different stats, computer racers (easy, normal, hard
 
 - Hazards that run on the race clock need no network messages, and can be tested in Node.
 - Warnings painted flat on the water can't be seen from a boat's height: stand them up as a ring of light.
+- A first-person camera bolted to the boat snaps your head on every landing. Take about half the pitch and ease it in: same feel, a seventh of the jerk.
 - A PS2 look comes from the picture as much as the models: draw at 480 lines and let the browser stretch it, add bloom and haze, use small painted textures, reflect the sky in anything shiny, and put soft blob shadows under things. The low resolution also pays for the effects on phones.
 - Speed blur that streaks out from the centre keeps the player and the way ahead sharp. Blending in old frames alone makes ghosts.
 - After raising a speed, rerun the bot: jumps get longer, and one flew straight past a shortcut's entrance.

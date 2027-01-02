@@ -12,7 +12,7 @@ const store = { // the keys keep the game's first name, so nobody loses a best t
   get(k, d) { try { return JSON.parse(localStorage.getItem('reef-rocket-' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('reef-rocket-' + k, JSON.stringify(v)); } catch {} },
 };
-const settings = { sound: true, music: true, steer: 'touch', sens: 'normal', ghost: true, vibrate: true, picture: 'ps2', rivals: 'normal', ...store.get('settings', {}) };
+const settings = { sound: true, music: true, steer: 'touch', sens: 'normal', ghost: true, vibrate: true, picture: 'ps2', view: 'chase', rivals: 'normal', ...store.get('settings', {}) };
 // Best scores (see toScore) as best2_<map>; true for every hidden shortcut found.
 let save = store.get('save', {});
 // 2: the maps were made longer, so times from before can't be compared. Raise it if a map's length changes again.
@@ -51,7 +51,7 @@ function show(id) {
   document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== id; });
   $('ui').hidden = !id;
   const racing = app.state === 'playing' && !app.menuOpen;
-  for (const e of ['pauseBtn', 'boostBtn', 'brakeBtn']) $(e).hidden = !racing;
+  for (const e of ['pauseBtn', 'viewBtn', 'boostBtn', 'brakeBtn']) $(e).hidden = !racing;
   $('hud').hidden = app.state !== 'playing' && app.state !== 'paused';
   $('outline').hidden = id !== 'maps';
   opening++;
@@ -465,6 +465,15 @@ document.addEventListener('click', e => {
 });
 window.addEventListener('pagehide', leaveRoom); // the others see the boat go at once
 $('pauseBtn').addEventListener('click', pause);
+const VIEWS = { chase: 'CHASE VIEW', nose: 'NOSE VIEW', cockpit: 'COCKPIT' };
+function nextView() {
+  const all = Object.keys(VIEWS);
+  settings.view = all[(all.indexOf(settings.view) + 1) % all.length];
+  $('set-view').value = settings.view;
+  store.set('settings', settings);
+  if (countdown <= 0) banner(VIEWS[settings.view], '', 0.8);
+}
+$('viewBtn').addEventListener('click', nextView);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.suspend(); } else audio.resume(); });
 
 // --- Settings. ---
@@ -558,6 +567,7 @@ window.addEventListener('keydown', e => {
   if (step && app.state === 'boats') pickBoat(step);
   if (step && app.state === 'maps') pickMap(step);
   if (app.state !== 'playing' || app.menuOpen) return;
+  if (e.code === 'KeyC' && !e.repeat) nextView();
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   keys.add(e.code);
 });
@@ -699,7 +709,7 @@ function frame(dt) {
   if (app.state === 'over' && (resultsAge += dt) > 0.5) { resultsAge = 0; drawResults(); }
   if (!$('still').hidden) return; // covered by a picture: nothing to draw
   const boats = app.state === 'boats';
-  view.render(run, { others: rivals.filter(r => !r.gone).map(r => ({ ...r.run, key: r.key, name: r.name, steer: r.steer })), ghost: ghostPose(), dt: app.state === 'paused' ? 0 : dt, steer: boats ? 0 : steerNow, showroom: boats });
+  view.render(run, { others: rivals.filter(r => !r.gone).map(r => ({ ...r.run, key: r.key, name: r.name, steer: r.steer })), ghost: ghostPose(), dt: app.state === 'paused' ? 0 : dt, steer: boats ? 0 : steerNow, showroom: boats, from: ['playing', 'paused'].includes(app.state) ? settings.view : 'chase' });
 }
 
 view = createView($('view'));
