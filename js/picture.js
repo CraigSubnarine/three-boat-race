@@ -65,6 +65,7 @@ export function createPicture(renderer) {
 
   let cut = 0.72;
   return {
+    target: frame,
     look({ sat = 0.84, glow = 0.95, cut: from = 0.72 } = {}) { final.uniforms.uSat.value = sat; final.uniforms.uGlow.value = glow; cut = from; },
     resize(w, h, sharp) {
       const k = Math.min(sharp ? devicePixelRatio : 99, (sharp ? SHARP : LINES) / Math.min(w, h)), W = Math.round(w * k), H = Math.round(h * k);

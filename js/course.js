@@ -180,10 +180,11 @@ function samplePath(points, closed, step = 3) {
 }
 
 // Points are 3 m apart, so from one that is d away, none of the next (d - best) / 3 can be nearer: skip them.
-function nearest(path, x, z) {
-  let best = null, bd = Infinity;
+// Nothing within `bd`: p is null. (Math.sqrt: Math.hypot is many times slower, and this runs a million times a map.)
+function nearest(path, x, z, bd = Infinity) {
+  let best = null;
   for (let i = 0; i < path.length;) {
-    const p = path[i], d = Math.hypot(p.x - x, p.z - z);
+    const p = path[i], dx = p.x - x, dz = p.z - z, d = Math.sqrt(dx * dx + dz * dz);
     if (d < bd) { bd = d; best = p; }
     i += Math.max(1, Math.floor((d - bd) / 3.01));
   }
@@ -244,8 +245,11 @@ function blockAt(o, t) {
 function locate(course, x, z, hull = 0) {
   const m = nearest(course.main, x, z);
   let best = { p: m.p, d: m.d, cut: null, inside: m.d - m.p.w + hull };
+  if (best.inside <= 0) return best;
   for (const cut of course.cuts) {
-    const n = nearest(cut.path, x, z), inside = n.d - n.p.w + hull;
+    const n = nearest(cut.path, x, z, best.inside + 30); // no corridor is 30 m each way
+    if (!n.p) continue;
+    const inside = n.d - n.p.w + hull;
     if (inside < best.inside && best.inside > 0) best = { p: n.p, d: n.d, cut, inside };
   }
   return best;

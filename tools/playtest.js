@@ -97,6 +97,7 @@ async function room(browser) {
     const steps = secs => page.evaluate(s => { for (let i = 0; i < s * 60 && game.app.state !== 'over'; i++) game.update(1 / 60); }, secs);
     // Runs until a condition on the run is true.
     const until = src => page.evaluate(s => { const f = new Function('run', `return ${s}`); for (let i = 0; i < 18000 && game.app.state === 'playing'; i++) { game.update(1 / 60); if (f(game.run)) return true; } return false; }, src);
+    const pick = async () => { await tap('[data-action=mapDone]'); await page.waitForSelector('#boats:not([hidden])'); };
     const tap = sel => (options.hasTouch ? page.tap(sel) : page.click(sel));
 
     await page.goto(URL);
@@ -117,15 +118,16 @@ async function room(browser) {
     const maps = new Set();
     for (let i = 0; i < 9; i++) {
       maps.add(await page.textContent('#mapName'));
-      await page.evaluate(() => { game.loadMap(); for (let i = 0; i < 30; i++) game.frame(1 / 60); });
+      check(`${name}: map ${i + 1} has its picture`, await page.waitForFunction(() => { const s = document.getElementById('still'); return !s.hidden && s.complete && s.naturalWidth > 0 && getComputedStyle(s).display !== 'none'; }, null, { timeout: 5000 }).then(() => true, () => false));
       await shot(`map${i}`);
       await tap('[data-action=nextMap]');
     }
     check(`${name}: nine maps to pick from, and round again`, maps.size === 9 && maps.has(await page.textContent('#mapName')));
+    check(`${name}: looking through the maps builds none of them`, await page.evaluate(() => game.course.id) === 'cay');
     check(`${name}: the map's outline is drawn`, await page.evaluate(() => { const c = document.getElementById('outline'); return c.offsetWidth > 60 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 200); }));
     check(`${name}: the map screen fits`, await page.evaluate(() => { const e = document.getElementById('maps'); return e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth; }));
     await page.selectOption('#set-rivals', 'off'); // alone first: the ghost and the splits
-    await tap('[data-action=mapDone]');
+    await pick();
     const names = new Set();
     for (let i = 0; i < 8; i++) {
       names.add(await page.textContent('#boatName'));
@@ -211,7 +213,7 @@ async function room(browser) {
     // With rivals: places on screen, and everyone gets a result.
     await tap('#over [data-action=play]');
     await page.selectOption('#set-rivals', 'normal');
-    await tap('[data-action=mapDone]');
+    await pick();
     await tap('[data-action=boatDone]');
     await steps(12);
     await shot('rivals');

@@ -10,6 +10,7 @@ const { canvasTexture } = tex;
 
 export function createView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = location.hostname === 'localhost'; // asking makes the browser wait for each one
   const picture = createPicture(renderer);
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#b9b3a0', 60, 470);
@@ -17,7 +18,7 @@ export function createView(canvas) {
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight();
   const lamp = new THREE.SpotLight(0xfff0d0, 0, 110, 0.5, 0.7, 1); // your headlight, on the dark maps
   scene.add(hemi, sun, lamp, lamp.target);
-  let course, world, home;
+  let course, world, home, stale = null;
   const sea = (x, z, t) => seaAt(course, x, z, t);
 
   const reflective = [];
@@ -389,7 +390,7 @@ export function createView(canvas) {
   return {
     renderer,
     setCourse(c) {
-      if (world) { scene.remove(world.group); world.dispose(); }
+      if (world) { scene.remove(world.group); stale?.dispose(); stale = world; } // kept until the new one has been drawn, so they can share shaders
       course = c;
       home = c.main[0];
       world = createWorld(c);
@@ -407,6 +408,14 @@ export function createView(canvas) {
       wakeTint = theme.wake ?? [1, 1, 1].fill(1 - (theme.dark || 0) * 0.5);
       spray.material.color.setRGB(...wakeTint);
       picture.look(theme.look);
+    },
+    // Gets the graphics card ready without holding up the page; the first frame after it is then quick.
+    async warm() {
+      const back = renderer.getRenderTarget();
+      renderer.setRenderTarget(picture.target);
+      const ready = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(back);
+      await Promise.race([ready, new Promise(r => setTimeout(r, 5000))]).catch(() => {});
     },
     resize(w, h, sharp) {
       picture.resize(w, h, sharp);
@@ -479,6 +488,7 @@ export function createView(canvas) {
       const sunDir = world.theme.sun, facing = camera.getWorldDirection(look).dot(sunDir);
       sunSpot.copy(sunDir).multiplyScalar(1000).add(camera.position).project(camera);
       picture.draw(scene, camera, dt, { x: sunSpot.x * 0.5 + 0.5, y: sunSpot.y * 0.5 + 0.5, on: facing > 0 && world.theme.flare !== false ? 1 : 0 }, rush * 1.15);
+      if (stale) { stale.dispose(); stale = null; }
     },
   };
 }

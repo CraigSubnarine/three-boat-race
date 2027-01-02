@@ -21,6 +21,7 @@ Nine maps, eight boats with different stats, computer racers (easy, normal, hard
 
 - `js/course.js` the maps as data, `js/sim.js` boat rules, `js/bot.js` the computer driver
 - `js/view.js` boats, spray and camera, `js/world.js` each map's scenery, `js/textures.js` every texture (painted in code), `js/picture.js` the PS2 picture, `js/audio.js` sound, `js/game.js` menus, controls, rivals, online races and the race loop, `js/net.js` rooms (WebRTC with the host as hub, Supabase to find each other, relay fallback)
+- `maps/` a picture of each map for the map screen: rerun `node tools/stills.js` after changing how a map looks
 - `js/arcade.js` shared by every game: don't edit it here
 
 ## Tests

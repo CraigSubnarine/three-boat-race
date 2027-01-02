@@ -39,7 +39,7 @@ const pixels = (w, h, fn, repeat = true) => canvasTexture(w, h, g => {
   }
   g.putImageData(img, 0, 0);
 }, repeat);
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); // also runs backwards when a > b
   return t * t * (3 - 2 * t); };
@@ -177,10 +177,11 @@ export function sky(sun, p) {
   const t = canvasTexture(W, H, g => {
     const img = g.createImageData(W, H);
     const ridges = Array.from({ length: W }, (_, x) => p.city ? blocks[Math.floor(x / 6.4)] : 0.012 + 0.075 * Math.max(0, fbm(x / W, 0.3, 9, 9, 4) - 0.42) * 3); // islands on the horizon
+    const out = img.data, sea = p.low.map(k => k * 0.65);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const u = x / W, lat = (0.5 - y / H) * Math.PI, lon = (u - 0.5) * Math.PI * 2, up = Math.sin(lat);
       let c;
-      if (lat <= 0) c = mix(p.low.map(k => k * 0.65), [18, 46, 58], smooth(0, 0.5, -up));
+      if (lat <= 0) c = mix(sea, [18, 46, 58], smooth(0, 0.5, -up));
       else {
         c = mix(p.low, p.mid, smooth(0, 0.26, up));
         c = mix(c, p.top, smooth(0.18, 0.95, up));
@@ -203,7 +204,8 @@ export function sky(sun, p) {
         c = mix(c, mix(p.far, p.low, clamp(1 - up / ridge)), smooth(ridge + (p.city ? 0.001 : 0.007), ridge - 0.003, up));
         if (p.city && up < ridge - 0.006 && x % 2 && y % 2 && rand() > 0.5) c = [[255, 90, 200], [80, 230, 255], [255, 210, 130]][(Math.floor(x / 6.4) * 7) % 3];
       }
-      img.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
+      const o = (y * W + x) * 4;
+      out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
   });

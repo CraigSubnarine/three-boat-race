@@ -54,6 +54,8 @@ function show(id) {
   for (const e of ['pauseBtn', 'boostBtn', 'brakeBtn']) $(e).hidden = !racing;
   $('hud').hidden = app.state !== 'playing' && app.state !== 'paused';
   $('outline').hidden = id !== 'maps';
+  opening++;
+  still(id === 'maps');
   $(id)?.querySelector('button.primary')?.focus({ preventScroll: true });
 }
 const medalFor = (t, id = map) => ['Gold', 'Silver', 'Bronze'][COURSES[id].medals.findIndex(limit => t <= limit)];
@@ -63,10 +65,24 @@ function drawMenu() {
   $('mainBest').textContent = `Gold medals: ${golds} of ${MAPS.length}`;
   $('secrets').textContent = `Hidden shortcuts found: ${all.filter(c => save[c.id]).length} of ${all.length}`;
 }
-// Puts a map in the world. Building one takes a moment, so flicking through the list waits until you stop.
-let mapTimer = 0;
+// Building a map takes a moment, so choosing one shows a picture of it (tools/stills.js takes them), and only the one you pick is built.
+let opening = 0;
+function still(on, busy = false) {
+  $('still').hidden = !on;
+  if (on) { $('still').src = `maps/${map}.jpg`; for (const k of [1, MAPS.length - 1]) new Image().src = `maps/${MAPS[(MAPS.indexOf(map) + k) % MAPS.length]}.jpg`; } // and the ones either side, ready
+  document.querySelector('[data-action=mapDone]').lastChild.textContent = busy ? 'Loading...' : 'Pick this map';
+}
+async function openMap(then) { // builds the map behind its picture; moving to another screen meanwhile drops `then`
+  if (course.id === map && view.ready) return then();
+  const mine = ++opening;
+  still(true, true);
+  await new Promise(r => setTimeout(r, 60)); // let the picture show first
+  if (mine !== opening) return;
+  loadMap();
+  await view.warm();
+  if (mine === opening) then();
+}
 function loadMap(id = map) {
-  clearTimeout(mapTimer);
   if (course.id === id && view.ready) return;
   course = built[id] ??= buildCourse(id);
   ghost = store.get(ghostKey(id), null);
@@ -84,7 +100,7 @@ function toMenu() {
   if (room) leaveRoom();
   app.state = 'menu';
   app.menuOpen = false;
-  loadMap();
+  if (!view.ready) loadMap();
   lapBehind();
   $('banner').hidden = true;
   drawMenu();
@@ -103,8 +119,7 @@ function pickMap(step = 0) {
   $('mapSecrets').textContent = `Hidden shortcuts found: ${hidden.filter(c => save[c.id]).length} of ${hidden.length}`;
   $('mapSecrets').hidden = !hidden.length;
   built[map] ??= buildCourse(map);
-  clearTimeout(mapTimer);
-  if (step) mapTimer = setTimeout(loadMap, 350);
+  if (!$('maps').hidden) still(true);
 }
 // The map screen's corner: the course as a turning wire model, heights and all. Main route only: shortcuts are for finding (Craig's call).
 const outline = $('outline').getContext('2d');
@@ -293,12 +308,12 @@ function toLobby() {
   if (me) me.boat = boat;
   if (!room.isHost) room.send({ t: 'me', name: myName(), boat });
   map = lobby.map;
-  loadMap();
   lapBehind();
   $('banner').hidden = true;
   tellLobby();
   drawLobby();
   show('lobby');
+  openMap(() => still(false));
 }
 function leaveRoom() { const r = room; room = lobby = null; r?.leave(); }
 async function enterRoom(code, host) {
@@ -378,7 +393,7 @@ function onMessage(from, m) {
     lobby = { map: m.map, laps: goodLaps(m.laps), players: m.players.filter(goodPlayer).slice(0, RACERS).map(tidy) };
     if (app.state === 'lobby') {
       if (!lobby.players.some(p => p.id === room.me)) room.send({ t: 'me', name: myName(), boat }); // our hello was lost
-      if (moved) { map = m.map; loadMap(); }
+      if (moved) { map = m.map; openMap(() => still(false)); }
       drawLobby();
     }
   } else if (m.t === 'go' && Object.hasOwn(COURSES, m.map) && Array.isArray(m.grid)) beginOnline(m.map, goodLaps(m.laps), m.grid.slice(0, RACERS).filter(p => p && Object.hasOwn(BOATS, p.boat)).map(p => tidy({ ...p, id: String(p.id ?? '') })));
@@ -407,10 +422,10 @@ function follow(r, dt) {
 }
 
 const actions = {
-  play() { app.state = 'maps'; pickMap(); loadMap(); show('maps'); },
+  play() { app.state = 'maps'; pickMap(); show('maps'); },
   prevMap() { pickMap(-1); if (!$('board').hidden) drawBoard(); },
   nextMap() { pickMap(1); if (!$('board').hidden) drawBoard(); },
-  mapDone() { loadMap(); if (room) { lobby.map = map; toLobby(); } else { pickBoat(); $('raceLabel').textContent = 'Race'; show('boats'); } },
+  mapDone() { openMap(() => { if (room) { lobby.map = map; toLobby(); } else { pickBoat(); $('raceLabel').textContent = 'Race'; show('boats'); } }); },
   mapBack() { if (room) toLobby(); else toMenu(); },
   prevBoat() { pickBoat(-1); },
   nextBoat() { pickBoat(1); },
@@ -425,7 +440,7 @@ const actions = {
   settings() { settingsFrom = $('pause').hidden ? 'main' : 'pause'; show('settings'); },
   settingsBack() { show(settingsFrom); },
   board() { boardFrom = app.state === 'over' ? 'over' : 'main'; show('board'); drawBoard(); },
-  boardBack() { if (boardFrom === 'main') toMenu(); else { clearTimeout(mapTimer); map = course.id; show('over'); } },
+  boardBack() { if (boardFrom === 'main') toMenu(); else { map = course.id; show('over'); } },
   signin() { account.signIn(); },
   signout() { account.signOut(); },
   rename() { $('nameInput').value = account.name ?? ''; $('nameErr').textContent = ''; show('nameScreen'); },
@@ -682,6 +697,7 @@ function frame(dt) {
   if (app.state === 'playing') { drawHud(); if (!app.menuOpen) audio.engine(speedOf(run), run.boosting, run.air, false); } else audio.engine(0, false, false, true);
   if (app.state === 'maps') drawOutline(dt);
   if (app.state === 'over' && (resultsAge += dt) > 0.5) { resultsAge = 0; drawResults(); }
+  if (!$('still').hidden) return; // covered by a picture: nothing to draw
   const boats = app.state === 'boats';
   view.render(run, { others: rivals.filter(r => !r.gone).map(r => ({ ...r.run, key: r.key, name: r.name, steer: r.steer })), ghost: ghostPose(), dt: app.state === 'paused' ? 0 : dt, steer: boats ? 0 : steerNow, showroom: boats });
 }
